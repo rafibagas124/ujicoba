@@ -1,0 +1,63 @@
+{
+  "id": "/",
+  "name": "RuangAset — Inventaris Aset & Permintaan Lab",
+  "short_name": "RuangAset",
+  "description": "Sistem Manajemen Ruang Aset, Permintaan Barang Tiap Lab, dan Scan Barcode/QR Pengurangan Stok",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0d9488",
+  "lang": "id",
+  "categories": ["productivity", "utilities", "education"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Scan Barcode / QR",
+      "short_name": "Scan QR",
+      "description": "Kurangi stok barang langsung lewat scan Barcode/QR",
+      "url": "/scan",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Permintaan Lab",
+      "short_name": "Permintaan",
+      "description": "Ajukan permintaan barang laboratorium ke Ruang Aset",
+      "url": "/permintaan-lab",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Ruang Aset",
+      "short_name": "Ruang Aset",
+      "description": "Input dan kelola database barang Ruang Aset",
+      "url": "/ruang-aset",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

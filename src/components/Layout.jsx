@@ -10,6 +10,12 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
+import {
+  usePWAInstall,
+  SidebarInstallCard,
+  MobileInstallButton,
+  InstallGuideModal,
+} from './InstallAppButton';
 
 const NAV_ITEMS = [
   {
@@ -57,6 +63,7 @@ const NAV_ITEMS = [
 export default function Layout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const pwa = usePWAInstall();
 
   const currentNav = NAV_ITEMS.find((item) => item.to === location.pathname) || NAV_ITEMS[0];
 
@@ -127,7 +134,8 @@ export default function Layout({ children }) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-800/80">
+        <div className="p-4 border-t border-slate-800/80 space-y-3">
+          <SidebarInstallCard pwa={pwa} />
           <div className="rounded-xl bg-slate-800/70 p-3.5 border border-slate-700/60">
             <p className="text-xs font-semibold text-slate-200">Alur Sistem</p>
             <ol className="mt-2 space-y-1 text-[11px] text-slate-400 leading-relaxed">
@@ -151,13 +159,16 @@ export default function Layout({ children }) {
             <span className="text-[11px] text-slate-400">{currentNav.label}</span>
           </div>
         </div>
-        <button
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="p-2 rounded-lg text-slate-300 hover:bg-slate-800"
-          aria-label="Menu"
-        >
-          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <MobileInstallButton pwa={pwa} />
+          <button
+            onClick={() => setMobileOpen(!mobileOpen)}
+            className="p-2 rounded-lg text-slate-300 hover:bg-slate-800"
+            aria-label="Menu"
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Drawer */}
@@ -198,6 +209,9 @@ export default function Layout({ children }) {
                 </NavLink>
               );
             })}
+            <div className="pt-3 border-t border-slate-800">
+              <SidebarInstallCard pwa={pwa} />
+            </div>
           </div>
         </div>
       )}
@@ -208,6 +222,8 @@ export default function Layout({ children }) {
           {children}
         </div>
       </main>
+
+      <InstallGuideModal pwa={pwa} />
     </div>
   );
 }
