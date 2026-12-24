@@ -15,6 +15,7 @@ import {
 import { api, formatDateTime } from '../api';
 import { useSync } from '../context/SyncContext';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../i18n';
 
 const STATUS_STYLES = {
   Menunggu: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20',
@@ -27,6 +28,7 @@ export default function PermintaanLab() {
   const navigate = useNavigate();
   const { dataVersion } = useSync();
   const { user, isAdmin } = useAuth();
+  const { t } = useI18n();
   const [searchParams] = useSearchParams();
   const preselectedAssetId = searchParams.get('asset_id') || '';
 
@@ -157,13 +159,13 @@ export default function PermintaanLab() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-100 text-violet-800 mb-2">
-            Tampilan 3 • Portal Permintaan Tiap Lab
+            {t('reqBadge')}
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Permintaan Barang Laboratorium
+            {t('reqTitle')}
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            Setiap lab dapat mengajukan permintaan barang ke Ruang Aset, memantau persetujuan, lalu mengambil via Scan Barcode/QR.
+            {t('reqSubtitle')}
           </p>
         </div>
         {isAdmin && (
@@ -172,7 +174,7 @@ export default function PermintaanLab() {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition"
           >
             <Plus className="w-4 h-4" />
-            Daftarkan Lab Baru
+            {t('btnRegisterLab')}
           </button>
         )}
       </div>
@@ -207,8 +209,8 @@ export default function PermintaanLab() {
               <FlaskConical className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Ajukan Permintaan Barang</h3>
-              <p className="text-xs text-slate-500">Pilih lab & barang dari database Ruang Aset</p>
+              <h3 className="font-bold text-slate-900 text-sm">{t('reqFormTitle')}</h3>
+              <p className="text-xs text-slate-500">{t('reqFormSub')}</p>
             </div>
           </div>
 
@@ -315,7 +317,7 @@ export default function PermintaanLab() {
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 transition shadow-xs"
             >
               <Send className="w-4 h-4" />
-              {submitting ? 'Mengirim Permintaan...' : 'Kirim Permintaan ke Ruang Aset'}
+              {submitting ? t('saving') : t('reqSubmitBtn')}
             </button>
           </form>
         </div>

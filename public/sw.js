@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ruangaset-pwa-v12';
+const CACHE_NAME = 'ruangaset-pwa-v13';
 const APP_SHELL = [
   '/',
   '/index.html',

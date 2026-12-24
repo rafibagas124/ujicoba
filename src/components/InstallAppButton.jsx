@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useI18n } from '../i18n';
 import {
   Download,
   CheckCircle2,
@@ -247,13 +248,14 @@ export function InstallGuideModal({ pwa }) {
 }
 
 export function SidebarInstallCard({ pwa }) {
+  const { t } = useI18n();
   if (pwa.isInstalled) {
     return (
       <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3.5 py-2.5 flex items-center gap-2.5">
         <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
         <div className="min-w-0">
-          <p className="text-xs font-bold text-emerald-300">Aplikasi Terinstall</p>
-          <p className="text-[10px] text-slate-400 truncate">Berjalan dalam mode aplikasi</p>
+          <p className="text-xs font-bold text-emerald-300">{t('installedApp')}</p>
+          <p className="text-[10px] text-slate-400 truncate">{t('installedSub')}</p>
         </div>
       </div>
     );
@@ -270,10 +272,10 @@ export function SidebarInstallCard({ pwa }) {
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-xs font-extrabold leading-tight">
-          {pwa.installing ? 'Memasang...' : 'Install Aplikasi'}
+          {pwa.installing ? t('installing') : t('installApp')}
         </p>
         <p className="text-[11px] font-medium text-slate-900/80 truncate mt-0.5">
-          {pwa.canNativeInstall ? '1-klik pasang di perangkat ini' : 'Pasang di HP & Laptop'}
+          {pwa.canNativeInstall ? t('installOneClick') : t('installMobileDesktop')}
         </p>
       </div>
     </button>
@@ -281,6 +283,7 @@ export function SidebarInstallCard({ pwa }) {
 }
 
 export function MobileInstallButton({ pwa }) {
+  const { t } = useI18n();
   if (pwa.isInstalled) return null;
 
   return (
@@ -290,7 +293,7 @@ export function MobileInstallButton({ pwa }) {
       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold transition shadow-xs"
     >
       <Download className="w-3.5 h-3.5 stroke-[2.5]" />
-      Install
+      {t('install')}
     </button>
   );
 }

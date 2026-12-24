@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api, ASSET_CATEGORIES, ASSET_UNITS, getStockBadge } from '../api';
 import { useSync } from '../context/SyncContext';
+import { useI18n } from '../i18n';
 import BarcodeModal from '../components/BarcodeModal';
 
 const EMPTY_FORM = {
@@ -31,6 +32,7 @@ const EMPTY_FORM = {
 
 export default function RuangAset() {
   const { dataVersion, maintenance, toggleMaintenance } = useSync();
+  const { t } = useI18n();
   const [assets, setAssets] = useState([]);
   const [togglingMaint, setTogglingMaint] = useState(false);
   const [search, setSearch] = useState('');
@@ -223,13 +225,13 @@ export default function RuangAset() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-800 mb-2">
-            Tampilan 2 • Admin Ruang Aset
+            {t('assetRoomBadge')}
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Input & Kelola Database Ruang Aset
+            {t('assetRoomTitle')}
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            Tambahkan barang baru, kelola stok masuk, dan cetak label QR / Barcode otomatis untuk setiap aset.
+            {t('assetRoomSubtitle')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -243,7 +245,7 @@ export default function RuangAset() {
             }`}
           >
             <Wrench className="w-4 h-4" />
-            {maintenance ? 'Selesaikan Maintenance' : 'Mode Maintenance'}
+            {maintenance ? t('finishMaintenance') : t('maintenanceMode')}
           </button>
           <button
             onClick={handleBatchPrintQR}
@@ -251,14 +253,14 @@ export default function RuangAset() {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 disabled:opacity-40 transition"
           >
             <Printer className="w-4 h-4" />
-            Cetak Semua QR
+            {t('btnPrintAllQR')}
           </button>
           <button
             onClick={openCreateForm}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 transition shadow-xs"
           >
             <Plus className="w-4 h-4" />
-            Input Barang Baru
+            {t('btnAddNewAsset')}
           </button>
         </div>
       </div>

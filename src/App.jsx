@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { I18nProvider } from './i18n';
 import { SyncProvider } from './context/SyncContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
@@ -56,53 +57,55 @@ function ProtectedUserLayout({ children }) {
 
 export default function App() {
   return (
-    <SyncProvider>
-      <AuthProvider portal="user">
-        <BrowserRouter>
-          <Routes>
-            {/* Halaman Awal: langsung Login Terpadu (Owner / Admin / User Biasa) */}
-            <Route path="/" element={<HomeGate />} />
-            <Route path="/login" element={<LandingLoginScreen />} />
+    <I18nProvider>
+      <SyncProvider>
+        <AuthProvider portal="user">
+          <BrowserRouter>
+            <Routes>
+              {/* Halaman Awal: langsung Login Terpadu (Owner / Admin / User Biasa) */}
+              <Route path="/" element={<HomeGate />} />
+              <Route path="/login" element={<LandingLoginScreen />} />
 
-            {/* Katalog Publik opsional yang bisa dilihat tanpa login */}
-            <Route
-              path="/katalog-publik"
-              element={
-                <Layout>
-                  <KatalogPublik />
-                </Layout>
-              }
-            />
+              {/* Katalog Publik opsional yang bisa dilihat tanpa login */}
+              <Route
+                path="/katalog-publik"
+                element={
+                  <Layout>
+                    <KatalogPublik />
+                  </Layout>
+                }
+              />
 
-            {/* Halaman khusus User Biasa setelah login */}
-            <Route
-              path="/katalog"
-              element={
-                <ProtectedUserLayout>
-                  <KatalogPublik />
-                </ProtectedUserLayout>
-              }
-            />
-            <Route
-              path="/permintaan-lab"
-              element={
-                <ProtectedUserLayout>
-                  <PermintaanLab />
-                </ProtectedUserLayout>
-              }
-            />
-            <Route
-              path="/scan"
-              element={
-                <ProtectedUserLayout>
-                  <ScanBarang />
-                </ProtectedUserLayout>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
-    </SyncProvider>
+              {/* Halaman khusus User Biasa setelah login */}
+              <Route
+                path="/katalog"
+                element={
+                  <ProtectedUserLayout>
+                    <KatalogPublik />
+                  </ProtectedUserLayout>
+                }
+              />
+              <Route
+                path="/permintaan-lab"
+                element={
+                  <ProtectedUserLayout>
+                    <PermintaanLab />
+                  </ProtectedUserLayout>
+                }
+              />
+              <Route
+                path="/scan"
+                element={
+                  <ProtectedUserLayout>
+                    <ScanBarang />
+                  </ProtectedUserLayout>
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </SyncProvider>
+    </I18nProvider>
   );
 }

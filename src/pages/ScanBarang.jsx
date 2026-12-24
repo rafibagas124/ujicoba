@@ -23,6 +23,7 @@ import {
 import { api, formatDateTime, getStockBadge } from '../api';
 import { useSync } from '../context/SyncContext';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../i18n';
 
 function playBeep(success = true) {
   try {
@@ -48,6 +49,7 @@ export default function ScanBarang() {
   const [searchParams] = useSearchParams();
   const { dataVersion } = useSync();
   const { user } = useAuth();
+  const { t } = useI18n();
   const initialRequestId = searchParams.get('request_id') || '';
 
   const [mode, setMode] = useState('usb'); // 'usb' | 'camera'
@@ -425,13 +427,13 @@ export default function ScanBarang() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 mb-2">
-            Tampilan 4 • Scan Barcode & QR Pengurangan Stok
+            {t('scanBadge')}
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Scan Barang Keluar (Barcode / QR)
+            {t('scanTitle')}
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            Setiap barang yang berkurang atau diambil oleh lab cukup di-scan menggunakan Kamera HP/Laptop atau USB Barcode Scanner.
+            {t('scanSubtitle')}
           </p>
         </div>
 
@@ -446,7 +448,7 @@ export default function ScanBarang() {
             }`}
           >
             {soundOn ? <Volume2 className="w-4 h-4 text-teal-600" /> : <VolumeX className="w-4 h-4" />}
-            Suara Beep
+            {t('beepSound')}
           </button>
 
           <button
@@ -458,7 +460,7 @@ export default function ScanBarang() {
             }`}
           >
             <Zap className="w-4 h-4" />
-            Mode Auto Kurangi (-1 Langsung): {autoDeduct ? 'AKTIF' : 'OFF'}
+            {t('autoDeductLabel')}: {autoDeduct ? 'ON' : 'OFF'}
           </button>
         </div>
       </div>
@@ -513,7 +515,7 @@ export default function ScanBarang() {
                 }`}
               >
                 <Keyboard className="w-4 h-4 text-teal-600" />
-                Scanner USB / Input Kode
+                {t('tabUsbScanner')}
               </button>
               <button
                 onClick={() => setMode('camera')}
@@ -524,7 +526,7 @@ export default function ScanBarang() {
                 }`}
               >
                 <Camera className="w-4 h-4 text-amber-600" />
-                Kamera QR & Barcode
+                {t('tabCameraScanner')}
               </button>
             </div>
 
@@ -569,7 +571,7 @@ export default function ScanBarang() {
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Kamera Belakang
+                        {t('rearCamera')}
                       </button>
                       <button
                         type="button"
@@ -580,7 +582,7 @@ export default function ScanBarang() {
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Kamera Depan
+                        {t('frontCamera')}
                       </button>
                     </div>
 
@@ -593,10 +595,10 @@ export default function ScanBarang() {
                             ? 'bg-amber-100 border-amber-300 text-amber-900'
                             : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
                         }`}
-                        title="Cahaya layar terang untuk ruangan gelap"
+                        title={t('screenLight')}
                       >
                         <Sun className="w-3.5 h-3.5" />
-                        Cahaya Layar
+                        {t('screenLight')}
                       </button>
                     </div>
                   </div>
@@ -676,7 +678,7 @@ export default function ScanBarang() {
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-sm font-bold hover:bg-amber-400 transition"
                       >
                         <Camera className="w-4 h-4" />
-                        Aktifkan Kamera ({facingMode === 'environment' ? 'Belakang' : 'Depan'})
+                        {t('startCameraBtn')} ({facingMode === 'environment' ? t('rearCamera') : t('frontCamera')})
                       </button>
                     ) : (
                       <>
@@ -686,7 +688,7 @@ export default function ScanBarang() {
                           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition"
                         >
                           <SwitchCamera className="w-4 h-4 text-teal-600" />
-                          Ganti ke {facingMode === 'environment' ? 'Kamera Depan' : 'Kamera Belakang'}
+                          {t('switchCameraBtn')}
                         </button>
                         <button
                           type="button"
@@ -698,11 +700,7 @@ export default function ScanBarang() {
                           }`}
                         >
                           {torchOn ? <Flashlight className="w-4 h-4" /> : <FlashlightOff className="w-4 h-4 text-amber-400" />}
-                          {torchOn
-                            ? 'Matikan Flash'
-                            : torchSupported
-                            ? 'Nyalakan Flash'
-                            : 'Flash / Cahaya Gelap'}
+                          {torchOn ? t('flashOnBtn') : t('flashOffBtn')}
                         </button>
                         <button
                           type="button"
@@ -710,7 +708,7 @@ export default function ScanBarang() {
                           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 transition"
                         >
                           <CameraOff className="w-4 h-4" />
-                          Matikan
+                          {t('stopCameraBtn')}
                         </button>
                       </>
                     )}
@@ -893,8 +891,8 @@ export default function ScanBarang() {
         <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Log Scan Keluar Terbaru</h3>
-              <p className="text-xs text-slate-500">Pembaruan data otomatis hasil scan</p>
+              <h3 className="font-bold text-slate-900 text-sm">{t('recentScanLogs')}</h3>
+              <p className="text-xs text-slate-500">{t('autoSync')}</p>
             </div>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />

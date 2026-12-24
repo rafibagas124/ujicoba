@@ -15,11 +15,13 @@ import {
 } from 'lucide-react';
 import { api, ASSET_CATEGORIES, getStockBadge } from '../api';
 import { useSync } from '../context/SyncContext';
+import { useI18n } from '../i18n';
 import BarcodeModal from '../components/BarcodeModal';
 
 export default function KatalogPublik() {
   const navigate = useNavigate();
   const { dataVersion } = useSync();
+  const { t } = useI18n();
   const [assets, setAssets] = useState([]);
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -56,13 +58,13 @@ export default function KatalogPublik() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 mb-2">
-            Tampilan 1 • Akses Publik (Semua Orang)
+            {t('catalogBadge')}
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Katalog Database Ruang Aset
+            {t('catalogTitle')}
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            Pantau ketersediaan barang, lokasi rak, dan kode QR/Barcode secara real-time untuk seluruh civitas & laboratorium.
+            {t('catalogSubtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -71,14 +73,14 @@ export default function KatalogPublik() {
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Segarkan
+            {t('refresh')}
           </button>
           <button
             onClick={() => navigate('/permintaan-lab')}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 transition shadow-xs"
           >
             <FlaskConical className="w-4 h-4" />
-            Buat Permintaan Lab
+            {t('btnCreateLabRequest')}
           </button>
         </div>
       </div>
@@ -87,7 +89,7 @@ export default function KatalogPublik() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Jenis Aset</p>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{t('kpiAssetTypes')}</p>
             <div className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
               <Package className="w-5 h-5" />
             </div>
@@ -95,12 +97,12 @@ export default function KatalogPublik() {
           <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
             {dashboard?.assets?.total_assets ?? '-'}
           </p>
-          <p className="text-xs text-slate-500 mt-1">Terdaftar di Ruang Aset</p>
+          <p className="text-xs text-slate-500 mt-1">{t('kpiAssetTypesSub')}</p>
         </div>
 
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Total Stok</p>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{t('kpiTotalStock')}</p>
             <div className="h-9 w-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
               <Boxes className="w-5 h-5" />
             </div>
@@ -108,12 +110,12 @@ export default function KatalogPublik() {
           <p className="text-2xl sm:text-3xl font-extrabold text-teal-700 mt-2">
             {dashboard?.assets?.total_units ?? '-'}
           </p>
-          <p className="text-xs text-slate-500 mt-1">Unit tersedia saat ini</p>
+          <p className="text-xs text-slate-500 mt-1">{t('kpiTotalStockSub')}</p>
         </div>
 
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Stok Menipis</p>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{t('kpiLowStock')}</p>
             <div className="h-9 w-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
               <AlertTriangle className="w-5 h-5" />
             </div>
@@ -121,12 +123,12 @@ export default function KatalogPublik() {
           <p className="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-2">
             {dashboard?.assets?.low_stock ?? '-'}
           </p>
-          <p className="text-xs text-slate-500 mt-1">Perlu pengadaan ulang</p>
+          <p className="text-xs text-slate-500 mt-1">{t('kpiLowStockSub')}</p>
         </div>
 
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Stok Habis</p>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{t('kpiOutOfStock')}</p>
             <div className="h-9 w-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
               <XCircle className="w-5 h-5" />
             </div>
@@ -134,7 +136,7 @@ export default function KatalogPublik() {
           <p className="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-2">
             {dashboard?.assets?.out_of_stock ?? '-'}
           </p>
-          <p className="text-xs text-slate-500 mt-1">Kosong di Ruang Aset</p>
+          <p className="text-xs text-slate-500 mt-1">{t('kpiOutOfStockSub')}</p>
         </div>
       </div>
 
@@ -147,7 +149,7 @@ export default function KatalogPublik() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama barang, kode barcode/QR, atau lokasi rak..."
+              placeholder={t('searchAssetPlaceholder')}
               className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
             />
           </div>
@@ -158,10 +160,10 @@ export default function KatalogPublik() {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
             >
-              <option value="semua">Semua Status</option>
-              <option value="tersedia">Tersedia</option>
-              <option value="menipis">Stok Menipis</option>
-              <option value="habis">Stok Habis</option>
+              <option value="semua">{t('allStatus')}</option>
+              <option value="tersedia">{t('statusAvailable')}</option>
+              <option value="menipis">{t('statusLow')}</option>
+              <option value="habis">{t('statusEmpty')}</option>
             </select>
 
             <div className="inline-flex rounded-xl border border-slate-200 p-1 bg-slate-50">
@@ -247,11 +249,11 @@ export default function KatalogPublik() {
 
                   <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-400 block">Kategori</span>
+                      <span className="text-slate-400 block">{t('categoryLabel')}</span>
                       <span className="font-semibold text-slate-700">{asset.category}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block">Lokasi Rak</span>
+                      <span className="text-slate-400 block">{t('locationLabel')}</span>
                       <span className="font-semibold text-slate-700 inline-flex items-center gap-1">
                         <MapPin className="w-3 h-3 text-teal-600" />
                         {asset.location}
@@ -262,7 +264,7 @@ export default function KatalogPublik() {
 
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[11px] text-slate-400 block">Stok Tersedia</span>
+                    <span className="text-[11px] text-slate-400 block">{t('availableStockLabel')}</span>
                     <span className="text-xl font-extrabold text-slate-900">
                       {asset.stock}{' '}
                       <span className="text-xs font-semibold text-slate-500">{asset.unit}</span>
@@ -272,7 +274,7 @@ export default function KatalogPublik() {
                     <button
                       onClick={() => setSelectedBarcode(asset)}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-                      title="Lihat QR & Barcode"
+                      title="QR & Barcode"
                     >
                       <QrCode className="w-4 h-4 text-slate-600" />
                       QR
@@ -282,7 +284,7 @@ export default function KatalogPublik() {
                       disabled={asset.stock === 0}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
                     >
-                      Minta Barang
+                      {t('btnRequestItem')}
                     </button>
                   </div>
                 </div>

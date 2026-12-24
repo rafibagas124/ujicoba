@@ -13,9 +13,11 @@ import {
 } from 'lucide-react';
 import { api, formatDateTime } from '../api';
 import { useSync } from '../context/SyncContext';
+import { useI18n } from '../i18n';
 
 export default function KelolaUserBiasa() {
   const { dataVersion } = useSync();
+  const { t } = useI18n();
   const [users, setUsers] = useState([]);
   const [labs, setLabs] = useState([]);
   const [search, setSearch] = useState('');
@@ -99,13 +101,13 @@ export default function KelolaUserBiasa() {
     <div className="space-y-6">
       <div>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-teal-100 text-teal-800 mb-2">
-          Khusus Admin • Manajemen Pegawai & Rotasi
+          {t('manageUserBadge')}
         </span>
         <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-          Kelola User Biasa (NIP & Nama Manual)
+          {t('manageUserTitle')}
         </h2>
         <p className="text-sm text-slate-500 mt-1">
-          Tambahkan pegawai/laboran secara manual agar dapat melakukan scan barang & pengajuan permintaan lab, atau hapus akun saat terjadi rotasi pegawai.
+          {t('manageUserSubtitle')}
         </p>
       </div>
 
@@ -138,8 +140,8 @@ export default function KelolaUserBiasa() {
               <UserPlus className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Tambah User Biasa Baru</h3>
-              <p className="text-xs text-slate-600">Input NIP manual & Nama lengkap pegawai</p>
+              <h3 className="font-bold text-slate-900 text-sm">{t('addUserTitle')}</h3>
+              <p className="text-xs text-slate-600">{t('navManageUsersSub')}</p>
             </div>
           </div>
 
@@ -217,7 +219,7 @@ export default function KelolaUserBiasa() {
               disabled={saving}
               className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold transition shadow-xs"
             >
-              {saving ? 'Menyimpan...' : '+ Daftarkan User Biasa'}
+              {saving ? t('saving') : t('addUserBtn')}
             </button>
           </div>
         </form>
@@ -274,7 +276,7 @@ export default function KelolaUserBiasa() {
                     title="Hapus user (rotasi pegawai)"
                   >
                     <Trash2 className="w-4 h-4" />
-                    Hapus (Rotasi)
+                    {t('removeUserBtn')}
                   </button>
                 </div>
               ))

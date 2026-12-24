@@ -24,6 +24,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
+import { I18nProvider, useI18n, LanguageSelector } from './i18n';
 import { SyncProvider, useSync } from './context/SyncContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import PortalLoginCard from './components/PortalLoginCard';
@@ -37,6 +38,7 @@ import { api, formatDateTime, getStockBadge } from './api';
 
 function OwnerDashboard() {
   const { user, isOwner, loading, logout } = useAuth();
+  const { t, locale } = useI18n();
   const sync = useSync();
   const pwa = usePWAInstall();
 
@@ -152,10 +154,10 @@ function OwnerDashboard() {
   }
 
   const TABS = [
-    { id: 'live', label: 'Live Monitoring', subtitle: 'Pantau semua data real-time', icon: Activity },
-    { id: 'admins', label: 'Kelola Admin', subtitle: 'Tambah & kurangi NIP Admin', icon: ShieldCheck, count: admins.length },
-    { id: 'users', label: 'Daftar User Biasa', subtitle: 'Pantau pegawai lab aktif', icon: Users, count: regularUsers.length },
-    { id: 'inventory', label: 'Stok & Log Live', subtitle: 'Aset, permintaan & riwayat', icon: Database },
+    { id: 'live', label: t('navLiveMonitoring'), subtitle: t('navLiveMonitoringSub'), icon: Activity },
+    { id: 'admins', label: t('navManageAdmins'), subtitle: t('navManageAdminsSub'), icon: ShieldCheck, count: admins.length },
+    { id: 'users', label: t('navUserList'), subtitle: t('navUserListSub'), icon: Users, count: regularUsers.length },
+    { id: 'inventory', label: t('navInventoryLive'), subtitle: t('navInventoryLiveSub'), icon: Database },
   ];
 
   return (
@@ -168,8 +170,8 @@ function OwnerDashboard() {
               <Crown className="w-6 h-6 stroke-[2.2]" />
             </div>
             <div>
-              <h1 className="font-extrabold text-base text-white tracking-tight">Owner Console</h1>
-              <p className="text-[11px] text-amber-300/90 font-semibold">Panel Owner • Kendali Utama</p>
+              <h1 className="font-extrabold text-base text-white tracking-tight">{t('ownerConsoleTitle')}</h1>
+              <p className="text-[11px] text-amber-300/90 font-semibold">{t('ownerBadge')}</p>
             </div>
           </div>
 
@@ -229,26 +231,27 @@ function OwnerDashboard() {
 
           <div className="pt-4 mt-4 border-t border-stone-800 space-y-1">
             <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-stone-500 mb-1">
-              Portal Lainnya
+              {t('otherPortals')}
             </p>
             <a
               href="/admin"
               className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-stone-400 hover:bg-stone-900 hover:text-teal-300 transition"
             >
-              <span>Buka Portal Admin</span>
+              <span>{t('openAdminPortal')}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
             <a
               href="/"
               className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-stone-400 hover:bg-stone-900 hover:text-sky-300 transition"
             >
-              <span>Buka Portal User</span>
+              <span>{t('openUserPortal')}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
         </nav>
 
         <div className="p-4 border-t border-stone-800 space-y-3">
+          <LanguageSelector variant="dark" />
           <div className="rounded-xl bg-stone-900 border border-stone-800 px-3 py-2.5 flex items-center gap-2.5">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
@@ -264,10 +267,10 @@ function OwnerDashboard() {
                 ) : (
                   <Wifi className="w-3.5 h-3.5" />
                 )}
-                {sync.connectionState === 'reconnecting' ? 'Menyambung Ulang...' : 'Live Stream Aktif'}
+                {sync.connectionState === 'reconnecting' ? t('reconnecting') : t('liveStream')}
               </p>
               <p className="text-[10px] text-stone-400 truncate">
-                Update: {sync.lastSyncedAt.toLocaleTimeString('id-ID')}
+                {t('syncedAt')}: {sync.lastSyncedAt.toLocaleTimeString(locale)}
               </p>
             </div>
           </div>
@@ -377,7 +380,7 @@ function OwnerDashboard() {
               }`}
             >
               <Wrench className="w-4 h-4" />
-              {sync.maintenance ? 'Selesaikan Maintenance' : 'Mode Maintenance'}
+              {sync.maintenance ? t('finishMaintenance') : t('maintenanceMode')}
             </button>
           </div>
 
@@ -794,10 +797,12 @@ function OwnerDashboard() {
 
 export default function OwnerApp() {
   return (
-    <SyncProvider>
-      <AuthProvider portal="owner">
-        <OwnerDashboard />
-      </AuthProvider>
-    </SyncProvider>
+    <I18nProvider>
+      <SyncProvider>
+        <AuthProvider portal="owner">
+          <OwnerDashboard />
+        </AuthProvider>
+      </SyncProvider>
+    </I18nProvider>
   );
 }

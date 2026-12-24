@@ -16,6 +16,7 @@ import {
   X,
   ExternalLink,
 } from 'lucide-react';
+import { I18nProvider, useI18n, LanguageSelector } from './i18n';
 import { SyncProvider, useSync } from './context/SyncContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import PortalLoginCard from './components/PortalLoginCard';
@@ -71,10 +72,19 @@ const ADMIN_NAV = [
 
 function AdminShell() {
   const { user, loading, logout } = useAuth();
+  const { t, locale } = useI18n();
   const sync = useSync();
   const pwa = usePWAInstall();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const adminNav = [
+    { to: '/ruang-aset', label: t('navAssetRoom'), subtitle: t('navAssetRoomSub'), icon: Database, badge: 'Live' },
+    { to: '/kelola-user', label: t('navManageUsers'), subtitle: t('navManageUsersSub'), icon: Users, badge: t('roleUser') },
+    { to: '/permintaan-lab', label: t('navLabRequests'), subtitle: t('navLabRequestsSub'), icon: FlaskConical, badge: null },
+    { to: '/scan', label: t('navScan'), subtitle: t('navScanSub'), icon: ScanBarcode, badge: null },
+    { to: '/riwayat', label: t('navHistory'), subtitle: t('navHistorySub'), icon: History, badge: null },
+  ];
 
   if (loading) {
     return (
@@ -92,7 +102,7 @@ function AdminShell() {
     );
   }
 
-  const currentNav = ADMIN_NAV.find((i) => i.to === location.pathname) || ADMIN_NAV[0];
+  const currentNav = adminNav.find((i) => i.to === location.pathname) || adminNav[0];
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
@@ -104,8 +114,8 @@ function AdminShell() {
               <ShieldCheck className="w-6 h-6 stroke-[2.2]" />
             </div>
             <div>
-              <h1 className="font-extrabold text-base text-white tracking-tight">Panel Admin</h1>
-              <p className="text-[11px] text-teal-300 font-semibold">Admin • Ruang Aset</p>
+              <h1 className="font-extrabold text-base text-white tracking-tight">{t('panelAdminTitle')}</h1>
+              <p className="text-[11px] text-teal-300 font-semibold">{t('adminBadge')}</p>
             </div>
           </div>
 
@@ -130,7 +140,7 @@ function AdminShell() {
         </div>
 
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          {ADMIN_NAV.map((item) => {
+          {adminNav.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -172,26 +182,27 @@ function AdminShell() {
 
           <div className="pt-4 mt-4 border-t border-slate-800 space-y-1">
             <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Portal Lainnya
+              {t('otherPortals')}
             </p>
             <a
               href="/"
               className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:bg-slate-900 hover:text-sky-300 transition"
             >
-              <span>Portal User</span>
+              <span>{t('openUserPortal')}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
             <a
               href="/owner"
               className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:bg-slate-900 hover:text-amber-300 transition"
             >
-              <span>Portal Owner</span>
+              <span>{t('openOwnerPortal')}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
         </nav>
 
         <div className="p-4 border-t border-slate-800 space-y-3">
+          <LanguageSelector variant="dark" />
           <div className="rounded-xl bg-slate-900 border border-slate-800 px-3 py-2.5 flex items-center gap-2.5">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
@@ -207,10 +218,10 @@ function AdminShell() {
                 ) : (
                   <Wifi className="w-3.5 h-3.5" />
                 )}
-                {sync.connectionState === 'reconnecting' ? 'Menyambung Ulang...' : 'Real-Time Sync Aktif'}
+                {sync.connectionState === 'reconnecting' ? t('reconnecting') : t('autoSync')}
               </p>
               <p className="text-[10px] text-slate-400 truncate">
-                Sinkron: {sync.lastSyncedAt.toLocaleTimeString('id-ID')}
+                {t('syncedAt')}: {sync.lastSyncedAt.toLocaleTimeString(locale)}
               </p>
             </div>
           </div>
@@ -255,7 +266,7 @@ function AdminShell() {
                 </div>
                 <button onClick={() => setMobileOpen(false)}><X className="w-5 h-5" /></button>
               </div>
-              {ADMIN_NAV.map((item) => {
+              {adminNav.map((item) => {
                 const Icon = item.icon;
                 return (
                   <NavLink
@@ -330,12 +341,14 @@ function AdminShell() {
 
 export default function AdminApp() {
   return (
-    <SyncProvider>
-      <AuthProvider portal="admin">
-        <HashRouter>
-          <AdminShell />
-        </HashRouter>
-      </AuthProvider>
-    </SyncProvider>
+    <I18nProvider>
+      <SyncProvider>
+        <AuthProvider portal="admin">
+          <HashRouter>
+            <AdminShell />
+          </HashRouter>
+        </AuthProvider>
+      </SyncProvider>
+    </I18nProvider>
   );
 }

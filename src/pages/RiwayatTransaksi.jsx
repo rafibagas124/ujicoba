@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { api, formatDateTime } from '../api';
 import { useSync } from '../context/SyncContext';
+import { useI18n } from '../i18n';
 
 const TYPE_META = {
   MASUK: {
@@ -30,6 +31,7 @@ const TYPE_META = {
 
 export default function RiwayatTransaksi() {
   const { dataVersion } = useSync();
+  const { t } = useI18n();
   const [logs, setLogs] = useState([]);
   const [typeFilter, setTypeFilter] = useState('Semua');
   const [search, setSearch] = useState('');
@@ -97,13 +99,13 @@ export default function RiwayatTransaksi() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-200 text-slate-800 mb-2">
-            Tampilan 5 • Audit & Riwayat Mutasi Stok
+            {t('historyBadge')}
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Riwayat & Log Transaksi Aset
+            {t('historyTitle')}
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            Catatan lengkap setiap barang masuk, pengurangan stok via scan Barcode/QR, dan penyerahan permintaan lab.
+            {t('historySubtitle')}
           </p>
         </div>
 
@@ -113,7 +115,7 @@ export default function RiwayatTransaksi() {
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Segarkan
+            {t('refresh')}
           </button>
           <button
             onClick={handleExportCSV}
@@ -121,7 +123,7 @@ export default function RiwayatTransaksi() {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-40 transition"
           >
             <Download className="w-4 h-4" />
-            Ekspor CSV
+            {t('exportCsv')}
           </button>
         </div>
       </div>
