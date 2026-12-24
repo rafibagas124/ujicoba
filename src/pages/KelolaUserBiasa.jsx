@@ -8,6 +8,8 @@ import {
   AlertCircle,
   X,
   RefreshCw,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { api, formatDateTime } from '../api';
 import { useSync } from '../context/SyncContext';
@@ -20,7 +22,8 @@ export default function KelolaUserBiasa() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
-  const [form, setForm] = useState({ nip: '', name: '', department: '' });
+  const [form, setForm] = useState({ nip: '', name: '', password: '', department: '' });
+  const [showUserPass, setShowUserPass] = useState(false);
 
   const showToast = (type, message) => {
     setToast({ type, message });
@@ -52,7 +55,7 @@ export default function KelolaUserBiasa() {
     setSaving(true);
     try {
       const created = await api.createRegularUser(form);
-      setForm({ nip: '', name: '', department: '' });
+      setForm({ nip: '', name: '', password: '', department: '' });
       showToast(
         'success',
         `User Biasa "${created.name}" (NIP ${created.nip}) berhasil ditambahkan! Pegawai sudah bisa login di Portal User.`
@@ -150,7 +153,7 @@ export default function KelolaUserBiasa() {
                 required
                 value={form.nip}
                 onChange={(e) => setForm({ ...form, nip: e.target.value })}
-                placeholder="Contoh: 200205102025012003"
+                placeholder="Contoh: 300102"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/30"
               />
             </div>
@@ -166,6 +169,30 @@ export default function KelolaUserBiasa() {
                 placeholder="Contoh: Sari Wulandari"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/30"
               />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Password User <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showUserPass ? 'text' : 'password'}
+                  required
+                  minLength={4}
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  placeholder="Minimal 4 karakter"
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowUserPass((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                  title={showUserPass ? 'Sembunyikan password' : 'Lihat password'}
+                >
+                  {showUserPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">

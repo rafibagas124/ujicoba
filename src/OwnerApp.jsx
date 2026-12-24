@@ -21,6 +21,8 @@ import {
   ArrowRight,
   Menu,
   ExternalLink,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { SyncProvider, useSync } from './context/SyncContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -48,7 +50,8 @@ function OwnerDashboard() {
   const [logs, setLogs] = useState([]);
   const [toast, setToast] = useState(null);
 
-  const [newAdmin, setNewAdmin] = useState({ nip: '', name: '', department: 'Ruang Aset' });
+  const [newAdmin, setNewAdmin] = useState({ nip: '', name: '', password: '', department: 'Ruang Aset' });
+  const [showAdminPass, setShowAdminPass] = useState(false);
   const [savingAdmin, setSavingAdmin] = useState(false);
 
   const showToast = (type, message) => {
@@ -87,7 +90,7 @@ function OwnerDashboard() {
     setSavingAdmin(true);
     try {
       const created = await api.createAdmin(newAdmin);
-      setNewAdmin({ nip: '', name: '', department: 'Ruang Aset' });
+      setNewAdmin({ nip: '', name: '', password: '', department: 'Ruang Aset' });
       showToast('success', `Admin baru "${created.name}" (NIP ${created.nip}) berhasil ditambahkan!`);
       fetchAllLive();
     } catch (err) {
@@ -588,7 +591,7 @@ function OwnerDashboard() {
                       required
                       value={newAdmin.nip}
                       onChange={(e) => setNewAdmin({ ...newAdmin, nip: e.target.value })}
-                      placeholder="Contoh: 199203152021011005"
+                      placeholder="Contoh: 200102"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500/30"
                     />
                   </div>
@@ -604,6 +607,30 @@ function OwnerDashboard() {
                       placeholder="Contoh: Hendra Kusuma"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500/30"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Password Admin <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showAdminPass ? 'text' : 'password'}
+                        required
+                        minLength={4}
+                        value={newAdmin.password}
+                        onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })}
+                        placeholder="Minimal 4 karakter"
+                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminPass((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                        title={showAdminPass ? 'Sembunyikan password' : 'Lihat password'}
+                      >
+                        {showAdminPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5">Unit / Bagian</label>

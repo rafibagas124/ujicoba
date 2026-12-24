@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import {
   db,
   initDatabase,
+  hashPassword,
+  verifyPassword,
   generateNextAssetCode,
   generateNextRequestCode,
 } from './db.js';
@@ -248,33 +250,31 @@ app.post('/api/auth/login', (req, res) => {
       });
     }
 
-    const nip = String(req.body?.nip || '').trim();
-    const name = String(req.body?.name || '').trim();
-    const portal = String(req.body?.portal || 'user').trim().toLowerCase(); // 'owner' | 'admin' | 'user'
+    const identifier = String(req.body?.identifier || req.body?.nip || req.body?.name || '').trim();
+    const password = String(req.body?.password || '');
+    const portal = String(req.body?.portal || 'user').trim().toLowerCase(); // 'owner' | 'admin' | 'user' | 'auto'
 
-    if (!nip || !name) {
-      return res.status(400).json({ error: 'NIP dan Nama wajib diisi.' });
+    if (!identifier || !password) {
+      return res.status(400).json({ error: 'NIP / Nama dan Password wajib diisi.' });
     }
 
     let account = null;
 
     // 1. Cek kredensial Owner via hash satu-arah (scrypt + salt + Base64) di server/owner-auth.js
-    if (verifyOwnerCredentials(nip, name)) {
+    if (verifyOwnerCredentials(identifier, password)) {
       account = db.prepare(`SELECT * FROM users WHERE role = 'owner' ORDER BY id ASC LIMIT 1`).get();
       if (!account) {
         const ins = db
-          .prepare(`INSERT INTO users (nip, name, role, department) VALUES (?, ?, 'owner', 'Pemilik Sistem')`)
-          .run(nip, name);
+          .prepare(`INSERT INTO users (nip, name, password_hash, role, department) VALUES ('OWNER', 'Owner Utama', '', 'owner', 'Pemilik Sistem')`)
+          .run();
         account = db.prepare('SELECT * FROM users WHERE id = ?').get(ins.lastInsertRowid);
-      } else if (account.nip !== nip || account.name !== name) {
-        db.prepare(`UPDATE users SET nip = ?, name = ? WHERE id = ?`).run(nip, name, account.id);
-        account = db.prepare('SELECT * FROM users WHERE id = ?').get(account.id);
       }
     } else {
-      // 2. Cek akun Admin & User Biasa di database (abaikan role owner di tabel agar hanya hash yang sah)
-      account = db
-        .prepare(`SELECT * FROM users WHERE role != 'owner' AND TRIM(nip) = ? AND LOWER(TRIM(name)) = LOWER(?)`)
-        .get(nip, name);
+      // 2. Cek akun Admin & User Biasa berdasarkan NIP ATAU Nama + Password ter-hash
+      const candidates = db
+        .prepare(`SELECT * FROM users WHERE role != 'owner' AND (TRIM(nip) = ? OR LOWER(TRIM(name)) = LOWER(?))`)
+        .all(identifier, identifier);
+      account = candidates.find((c) => verifyPassword(password, c.password_hash)) || null;
     }
 
     if (!account) {
@@ -303,7 +303,7 @@ app.post('/api/auth/login', (req, res) => {
       if (lockedUntil > 0) {
         const remaining_seconds = Math.ceil((lockedUntil - now) / 1000);
         return res.status(429).json({
-          error: `NIP atau Nama salah ${nextAttempts} kali! Login diblokir selama ${lockMinutes} menit. Setelah waktu habis, Anda dapat memasukkan NIP dan Nama kembali.`,
+          error: `NIP / Nama atau Password salah ${nextAttempts} kali! Login diblokir selama ${lockMinutes} menit. Setelah waktu habis, Anda dapat mencoba kembali.`,
           locked: true,
           failed_attempts: nextAttempts,
           locked_until: lockedUntil,
@@ -317,7 +317,7 @@ app.post('/api/auth/login', (req, res) => {
       const triesLeft = nextThreshold - nextAttempts;
 
       return res.status(401).json({
-        error: `NIP atau Nama tidak cocok! Kesalahan ke-${nextAttempts}. Tersisa ${triesLeft} percobaan sebelum diblokir ${nextLockDuration} menit.`,
+        error: `NIP / Nama atau Password salah! Kesalahan ke-${nextAttempts}. Tersisa ${triesLeft} percobaan sebelum diblokir ${nextLockDuration} menit.`,
         locked: false,
         failed_attempts: nextAttempts,
         locked_until: 0,
@@ -412,13 +412,17 @@ app.post('/api/owner/admins', requireOwner, (req, res) => {
   try {
     const nip = String(req.body?.nip || '').trim();
     const name = String(req.body?.name || '').trim();
+    const password = String(req.body?.password || '');
     const department = String(req.body?.department || 'Ruang Aset').trim();
-    if (!nip || !name) {
-      return res.status(400).json({ error: 'NIP dan Nama Admin wajib diisi.' });
+    if (!nip || !name || !password) {
+      return res.status(400).json({ error: 'NIP, Nama, dan Password Admin wajib diisi.' });
+    }
+    if (password.length < 4) {
+      return res.status(400).json({ error: 'Password minimal 4 karakter.' });
     }
     const result = db
-      .prepare(`INSERT INTO users (nip, name, role, department, created_by) VALUES (?, ?, 'admin', ?, ?)`)
-      .run(nip, name, department, req.user.id);
+      .prepare(`INSERT INTO users (nip, name, password_hash, role, department, created_by) VALUES (?, ?, ?, 'admin', ?, ?)`)
+      .run(nip, name, hashPassword(password), department, req.user.id);
     const created = db
       .prepare('SELECT id, nip, name, role, department, created_at FROM users WHERE id = ?')
       .get(result.lastInsertRowid);
@@ -469,13 +473,17 @@ app.post('/api/admin/regular-users', requireAdmin, (req, res) => {
   try {
     const nip = String(req.body?.nip || '').trim();
     const name = String(req.body?.name || '').trim();
+    const password = String(req.body?.password || '');
     const department = String(req.body?.department || '').trim();
-    if (!nip || !name) {
-      return res.status(400).json({ error: 'NIP manual dan Nama manual User Biasa wajib diisi.' });
+    if (!nip || !name || !password) {
+      return res.status(400).json({ error: 'NIP manual, Nama manual, dan Password User wajib diisi.' });
+    }
+    if (password.length < 4) {
+      return res.status(400).json({ error: 'Password minimal 4 karakter.' });
     }
     const result = db
-      .prepare(`INSERT INTO users (nip, name, role, department, created_by) VALUES (?, ?, 'user', ?, ?)`)
-      .run(nip, name, department, req.user.id);
+      .prepare(`INSERT INTO users (nip, name, password_hash, role, department, created_by) VALUES (?, ?, ?, 'user', ?, ?)`)
+      .run(nip, name, hashPassword(password), department, req.user.id);
     const created = db
       .prepare('SELECT id, nip, name, role, department, created_at FROM users WHERE id = ?')
       .get(result.lastInsertRowid);

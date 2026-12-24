@@ -2,16 +2,20 @@ import crypto from 'node:crypto';
 
 /**
  * Kredensial Owner disimpan dalam bentuk hash satu-arah (scrypt + salt + Base64),
- * sehingga NIP dan Nama Owner TIDAK pernah tersimpan dalam bentuk teks biasa di source code.
+ * sehingga NIP, Nama, dan Password Owner TIDAK pernah tersimpan dalam teks biasa di kode.
  *
- * Untuk mengganti NIP & Nama Owner secara aman, jalankan:
- *   npm run set-owner -- <NIP_BARU> "<Nama Baru>"
+ * Owner dapat masuk menggunakan NIP ATAU Nama + Password.
+ *
+ * Untuk mengganti kredensial Owner secara aman, jalankan:
+ *   npm run set-owner -- <NIP> "<Nama>" "<Password>"
  *
  * Atau atur Environment Variable di Vercel:
- *   OWNER_NIP + OWNER_NAME (atau OWNER_NIP_B64 + OWNER_NAME_B64)
+ *   OWNER_NIP, OWNER_NAME, OWNER_PASSWORD (atau versi Base64: OWNER_NIP_B64, OWNER_NAME_B64, OWNER_PASSWORD_B64)
  */
-const OWNER_AUTH_SALT = 'ra_own_277ff3b537b5e257cbcd';
-const OWNER_AUTH_DIGEST_B64 = 'yo9KLCTmMhz6CiuuFJXxmFWS4QfHBq5ItmKUD23LFew=';
+const OWNER_AUTH_SALT = 'ra_own_8a100fdd15cc21df41b4';
+const OWNER_NIP_HASH_B64 = '7A5zU3KfTbY0e5EORXA9l+A4oj7jQVF0OGETQwED9+s=';
+const OWNER_NAME_HASH_B64 = 'CGcXLkGSAaqMO3hiRKRTm1+LQpwEaUJNlNlcPDPYjBg=';
+const OWNER_PASS_HASH_B64 = '7u4pRKCDTWdwi2YcgxSDTp1uLAYOoJhIloSyA74Lx0Y=';
 
 function safeEqual(aBuf, bBuf) {
   if (aBuf.length !== bBuf.length) return false;
@@ -26,22 +30,40 @@ function decodeBase64Env(val) {
   }
 }
 
-export function verifyOwnerCredentials(rawNip, rawName) {
-  const nip = String(rawNip || '').trim();
-  const nameLower = String(rawName || '').trim().toLowerCase();
-  if (!nip || !nameLower) return false;
+export function verifyOwnerCredentials(rawIdentifier, rawPassword) {
+  const idClean = String(rawIdentifier || '').trim();
+  const idLower = idClean.toLowerCase();
+  const pass = String(rawPassword || '');
+  if (!idClean || !pass) return false;
 
-  // Prioritas 1: Environment Variable di Vercel / server (teks atau Base64)
+  // Prioritas 1: Environment Variable di Vercel / server
   const envNip = process.env.OWNER_NIP?.trim() || decodeBase64Env(process.env.OWNER_NIP_B64);
   const envName = (process.env.OWNER_NAME?.trim() || decodeBase64Env(process.env.OWNER_NAME_B64)).toLowerCase();
-  if (envNip && envName) {
-    const a = crypto.createHash('sha256').update(`${nip}::${nameLower}`).digest();
-    const b = crypto.createHash('sha256').update(`${envNip}::${envName}`).digest();
-    return safeEqual(a, b);
+  const envPass = process.env.OWNER_PASSWORD || decodeBase64Env(process.env.OWNER_PASSWORD_B64);
+  if ((envNip || envName) && envPass) {
+    const idOk =
+      (envNip && safeEqual(crypto.createHash('sha256').update(idClean).digest(), crypto.createHash('sha256').update(envNip).digest())) ||
+      (envName && safeEqual(crypto.createHash('sha256').update(idLower).digest(), crypto.createHash('sha256').update(envName).digest()));
+    const passOk = safeEqual(
+      crypto.createHash('sha256').update(pass).digest(),
+      crypto.createHash('sha256').update(envPass).digest()
+    );
+    return Boolean(idOk && passOk);
   }
 
-  // Prioritas 2: Hash scrypt + salt + Base64 satu arah (tidak bisa dibalik ke teks asli)
-  const derived = crypto.scryptSync(`${nip}::${nameLower}`, OWNER_AUTH_SALT, 32);
-  const expected = Buffer.from(OWNER_AUTH_DIGEST_B64, 'base64');
-  return safeEqual(derived, expected);
+  // Prioritas 2: Verifikasi hash scrypt + salt + Base64 satu arah
+  const nipMatch = safeEqual(
+    crypto.scryptSync(idClean, OWNER_AUTH_SALT, 32),
+    Buffer.from(OWNER_NIP_HASH_B64, 'base64')
+  );
+  const nameMatch = safeEqual(
+    crypto.scryptSync(idLower, OWNER_AUTH_SALT, 32),
+    Buffer.from(OWNER_NAME_HASH_B64, 'base64')
+  );
+  const passMatch = safeEqual(
+    crypto.scryptSync(pass, OWNER_AUTH_SALT, 32),
+    Buffer.from(OWNER_PASS_HASH_B64, 'base64')
+  );
+
+  return (nipMatch || nameMatch) && passMatch;
 }

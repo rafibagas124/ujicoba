@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   Globe,
   Download,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -28,52 +30,48 @@ const PORTAL_THEMES = {
     badge: 'Gerbang Masuk Terpadu • RuangAset',
     title: 'Login RuangAset',
     subtitle:
-      'Masukkan NIP & Nama Anda. Sistem akan otomatis mengarahkan ke tampilan sesuai peran Anda: Owner, Admin, atau User.',
+      'Masukkan NIP / Nama beserta Password Anda. Sistem otomatis mengarahkan ke tampilan Owner, Admin, atau User.',
     headerBg: 'bg-slate-950',
     iconBg: 'bg-teal-400 text-slate-950 shadow-teal-500/25',
     badgeClass: 'bg-teal-400/20 text-teal-300',
     buttonClass: 'bg-teal-600 hover:bg-teal-700 text-white',
-    placeholderNip: 'Masukkan NIP Anda',
-    placeholderName: 'Masukkan Nama Lengkap Anda',
+    placeholderId: 'Masukkan NIP atau Nama Anda',
     Icon: Boxes,
   },
   owner: {
     badge: 'Portal Khusus Owner',
     title: 'Login Owner',
     subtitle:
-      'Masuk dengan NIP & Nama Owner untuk mengelola daftar Admin dan memantau seluruh data secara real-time.',
+      'Masuk dengan NIP / Nama dan Password Owner untuk mengelola daftar Admin dan memantau seluruh data secara real-time.',
     headerBg: 'bg-stone-950',
     iconBg: 'bg-amber-400 text-stone-950 shadow-amber-500/25',
     badgeClass: 'bg-amber-400/20 text-amber-300',
     buttonClass: 'bg-amber-500 hover:bg-amber-400 text-stone-950',
-    placeholderNip: 'Masukkan NIP Owner',
-    placeholderName: 'Masukkan Nama Owner',
+    placeholderId: 'Masukkan NIP atau Nama Owner',
     Icon: Crown,
   },
   admin: {
     badge: 'Portal Khusus Admin',
     title: 'Login Admin Ruang Aset',
     subtitle:
-      'Masuk dengan NIP & Nama Admin yang didaftarkan oleh Owner untuk mengelola User Biasa (rotasi pegawai), Ruang Aset, & Persetujuan Lab.',
+      'Masuk dengan NIP / Nama dan Password Admin untuk mengelola User (rotasi pegawai), Ruang Aset, & Persetujuan Lab.',
     headerBg: 'bg-slate-900',
     iconBg: 'bg-teal-400 text-slate-950 shadow-teal-500/25',
     badgeClass: 'bg-teal-500/20 text-teal-300',
     buttonClass: 'bg-teal-600 hover:bg-teal-700 text-white',
-    placeholderNip: 'Masukkan NIP Admin',
-    placeholderName: 'Masukkan Nama Admin',
+    placeholderId: 'Masukkan NIP atau Nama Admin',
     Icon: ShieldCheck,
   },
   user: {
     badge: 'Portal User',
     title: 'Login User / Pegawai Lab',
     subtitle:
-      'Masukkan NIP & Nama yang telah didaftarkan oleh Admin untuk mengajukan permintaan barang dan melakukan scan Barcode/QR.',
+      'Masukkan NIP / Nama dan Password yang didaftarkan oleh Admin untuk mengajukan barang dan scan Barcode/QR.',
     headerBg: 'bg-slate-900',
     iconBg: 'bg-sky-400 text-slate-950 shadow-sky-500/25',
     badgeClass: 'bg-sky-500/20 text-sky-300',
     buttonClass: 'bg-sky-600 hover:bg-sky-700 text-white',
-    placeholderNip: 'Masukkan NIP Pegawai',
-    placeholderName: 'Masukkan Nama Pegawai',
+    placeholderId: 'Masukkan NIP atau Nama Pegawai',
     Icon: UserCheck,
   },
 };
@@ -84,8 +82,9 @@ export default function PortalLoginCard({ portal = 'auto', onSuccess, showPublic
   const theme = PORTAL_THEMES[portal] || PORTAL_THEMES.auto;
   const Icon = theme.Icon;
 
-  const [nip, setNip] = useState('');
-  const [name, setName] = useState('');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [lockState, setLockState] = useState({
@@ -140,7 +139,7 @@ export default function PortalLoginCard({ portal = 'auto', onSuccess, showPublic
     setErrorMsg('');
 
     try {
-      const res = await login({ nip, name, portalOverride: portal });
+      const res = await login({ identifier, password, portalOverride: portal });
       if (portal === 'auto' && res?.user) {
         if (res.user.role === 'owner') {
           window.location.href = '/owner.html';
@@ -281,35 +280,45 @@ export default function PortalLoginCard({ portal = 'auto', onSuccess, showPublic
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                NIP (Nomor Induk Pegawai)
+                NIP / Nama
               </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  required
-                  disabled={lockState.locked || submitting}
-                  value={nip}
-                  onChange={(e) => setNip(e.target.value)}
-                  placeholder={theme.placeholderNip}
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 font-mono text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/30 disabled:bg-slate-100 disabled:text-slate-400"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Nama Lengkap</label>
               <div className="relative">
                 <UserCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   required
                   disabled={lockState.locked || submitting}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={theme.placeholderName}
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder={theme.placeholderId}
                   className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/30 disabled:bg-slate-100 disabled:text-slate-400"
                 />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Password</label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  disabled={lockState.locked || submitting}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Masukkan Password Anda"
+                  className="w-full pl-10 pr-11 py-3 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/30 disabled:bg-slate-100 disabled:text-slate-400"
+                />
+                <button
+                  type="button"
+                  disabled={lockState.locked || submitting}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition disabled:opacity-40"
+                  aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                  title={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
@@ -322,7 +331,7 @@ export default function PortalLoginCard({ portal = 'auto', onSuccess, showPublic
               {lockState.locked
                 ? `Terkunci (${formatCountdown(lockState.remaining_seconds)})`
                 : submitting
-                ? 'Memverifikasi NIP & Nama...'
+                ? 'Memverifikasi...'
                 : 'Masuk ke RuangAset'}
             </button>
           </form>

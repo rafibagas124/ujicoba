@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,6 +16,21 @@ export const db = new DatabaseSync(dbPath);
 
 db.exec('PRAGMA foreign_keys = ON;');
 db.exec('PRAGMA journal_mode = WAL;');
+
+export function hashPassword(plainPassword) {
+  const salt = crypto.randomBytes(12).toString('hex');
+  const hash = crypto.scryptSync(String(plainPassword), salt, 32).toString('base64');
+  return `${salt}:${hash}`;
+}
+
+export function verifyPassword(plainPassword, storedHash) {
+  if (!storedHash || !storedHash.includes(':')) return false;
+  const [salt, expectedB64] = storedHash.split(':');
+  const derived = crypto.scryptSync(String(plainPassword || ''), salt, 32);
+  const expected = Buffer.from(expectedB64, 'base64');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
 
 export function initDatabase() {
   db.exec(`
@@ -90,6 +106,7 @@ export function initDatabase() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nip TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
+      password_hash TEXT NOT NULL DEFAULT '',
       role TEXT NOT NULL CHECK(role IN ('owner', 'admin', 'user')),
       department TEXT DEFAULT '',
       created_by INTEGER,
@@ -113,6 +130,12 @@ export function initDatabase() {
     );
   `);
 
+  // Migrasi aman jika tabel users lama belum punya kolom password_hash
+  const userCols = db.prepare(`PRAGMA table_info(users)`).all();
+  if (!userCols.some((c) => c.name === 'password_hash')) {
+    db.exec(`ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''`);
+  }
+
   db.prepare(
     `INSERT OR IGNORE INTO system_settings (key, value) VALUES ('maintenance_mode', '0')`
   ).run();
@@ -126,10 +149,10 @@ export function initDatabase() {
   const userCount = db.prepare('SELECT COUNT(*) AS count FROM users').get().count;
   if (userCount === 0) {
     const insertUser = db.prepare(
-      'INSERT INTO users (nip, name, role, department) VALUES (?, ?, ?, ?)'
+      'INSERT INTO users (nip, name, password_hash, role, department) VALUES (?, ?, ?, ?, ?)'
     );
-    insertUser.run('200101', 'Admin Aset', 'admin', 'Ruang Aset');
-    insertUser.run('300101', 'Petugas Lab', 'user', 'Lab Komputer & Jaringan');
+    insertUser.run('200101', 'Admin Aset', hashPassword('admin123'), 'admin', 'Ruang Aset');
+    insertUser.run('300101', 'Petugas Lab', hashPassword('user123'), 'user', 'Lab Komputer & Jaringan');
   }
 
   const labCount = db.prepare('SELECT COUNT(*) AS count FROM labs').get().count;
