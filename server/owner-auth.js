@@ -10,8 +10,8 @@ import crypto from 'node:crypto';
  * Atau atur Environment Variable di Vercel:
  *   OWNER_NIP + OWNER_NAME (atau OWNER_NIP_B64 + OWNER_NAME_B64)
  */
-const OWNER_AUTH_SALT = 'ra_own_9f4c2e8a71b6d035';
-const OWNER_AUTH_DIGEST_B64 = 'MILWJCMbjDtHpbnGF63SNUVj7DfyezzDNLPKoBpAGRk=';
+const OWNER_AUTH_SALT = 'ra_own_277ff3b537b5e257cbcd';
+const OWNER_AUTH_DIGEST_B64 = 'yo9KLCTmMhz6CiuuFJXxmFWS4QfHBq5ItmKUD23LFew=';
 
 function safeEqual(aBuf, bBuf) {
   if (aBuf.length !== bBuf.length) return false;

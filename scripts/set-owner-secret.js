@@ -13,7 +13,7 @@ if (!nipArg || !nameArg) {
   console.log('Cara pakai:');
   console.log('  npm run set-owner -- <NIP_OWNER> "<NAMA_OWNER>"');
   console.log('Contoh:');
-  console.log('  npm run set-owner -- 199801012023011009 "Rafi Bagas"');
+  console.log('  npm run set-owner -- 100101 "Owner Utama"');
   process.exit(1);
 }
 

@@ -128,8 +128,8 @@ export function initDatabase() {
     const insertUser = db.prepare(
       'INSERT INTO users (nip, name, role, department) VALUES (?, ?, ?, ?)'
     );
-    insertUser.run('199001012020011001', 'Admin Ruang Aset', 'admin', 'Ruang Aset');
-    insertUser.run('200101012024011001', 'Budi Laboran', 'user', 'Lab Komputer & Jaringan');
+    insertUser.run('200101', 'Admin Aset', 'admin', 'Ruang Aset');
+    insertUser.run('300101', 'Petugas Lab', 'user', 'Lab Komputer & Jaringan');
   }
 
   const labCount = db.prepare('SELECT COUNT(*) AS count FROM labs').get().count;
