@@ -251,7 +251,7 @@ app.post('/api/auth/login', (req, res) => {
       });
     }
 
-    // Validasi portal sesuai role akun
+    // Validasi portal sesuai role akun (jika portal === 'auto', arahkan otomatis sesuai role!)
     if (portal === 'owner' && account.role !== 'owner') {
       return res.status(403).json({
         error: `Akun ini terdaftar sebagai ${account.role.toUpperCase()}, bukan OWNER. Silakan masuk melalui portal ${
@@ -284,9 +284,17 @@ app.post('/api/auth/login', (req, res) => {
       expiresAt
     );
 
+    const redirectUrl =
+      account.role === 'owner'
+        ? '/owner.html'
+        : account.role === 'admin'
+        ? '/admin.html'
+        : '/';
+
     res.json({
       success: true,
       token,
+      redirect_url: redirectUrl,
       user: {
         id: account.id,
         nip: account.nip,

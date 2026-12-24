@@ -53,12 +53,16 @@ export function AuthProvider({ portal = detectPortal(), children }) {
     return () => window.removeEventListener('ruangaset:account_revoked', handleRevoked);
   }, [portal]);
 
-  const login = async ({ nip, name }) => {
+  const login = async ({ nip, name, portalOverride }) => {
     setRevokedNotice('');
-    const res = await api.login({ nip, name, portal });
+    const targetPortal = portalOverride || portal;
+    const res = await api.login({ nip, name, portal: targetPortal });
     if (res.token && res.user) {
-      setAuthToken(res.token, portal);
-      setUser(res.user);
+      const roleKey = res.user.role || portal;
+      setAuthToken(res.token, roleKey);
+      if (roleKey === portal) {
+        setUser(res.user);
+      }
     }
     return res;
   };

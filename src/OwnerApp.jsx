@@ -176,7 +176,10 @@ function OwnerDashboard() {
               <p className="font-mono text-[10px] text-amber-300/80 truncate">OWNER • NIP {user.nip}</p>
             </div>
             <button
-              onClick={logout}
+              onClick={async () => {
+                await logout();
+                window.location.href = '/';
+              }}
               className="p-2 rounded-lg bg-stone-900 text-rose-300 hover:bg-rose-500/20 transition"
               title="Logout Owner"
             >
@@ -324,7 +327,10 @@ function OwnerDashboard() {
             </div>
             <div className="space-y-2 pt-3 border-t border-stone-800">
               <button
-                onClick={logout}
+                onClick={async () => {
+                  await logout();
+                  window.location.href = '/';
+                }}
                 className="w-full py-2.5 rounded-xl bg-rose-500/20 text-rose-300 text-xs font-bold flex items-center justify-center gap-2"
               >
                 <LogOut className="w-4 h-4" />

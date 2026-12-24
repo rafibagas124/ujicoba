@@ -3,14 +3,18 @@ import {
   Crown,
   ShieldCheck,
   UserCheck,
+  Boxes,
   Lock,
   AlertTriangle,
   Clock,
   KeyRound,
   CheckCircle2,
+  Globe,
+  Download,
 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { usePWAInstall, InstallGuideModal } from './InstallAppButton';
 
 function formatCountdown(totalSeconds) {
   const safe = Math.max(0, totalSeconds);
@@ -20,6 +24,19 @@ function formatCountdown(totalSeconds) {
 }
 
 const PORTAL_THEMES = {
+  auto: {
+    badge: 'Gerbang Masuk Terpadu • RuangAset',
+    title: 'Login RuangAset',
+    subtitle:
+      'Masukkan NIP & Nama Anda. Sistem akan otomatis mengarahkan ke tampilan sesuai peran Anda: Owner, Admin, atau User Biasa.',
+    headerBg: 'bg-slate-950',
+    iconBg: 'bg-teal-400 text-slate-950 shadow-teal-500/25',
+    badgeClass: 'bg-teal-400/20 text-teal-300',
+    buttonClass: 'bg-teal-600 hover:bg-teal-700 text-white',
+    placeholderNip: 'Masukkan NIP Anda',
+    placeholderName: 'Masukkan Nama Lengkap Anda',
+    Icon: Boxes,
+  },
   owner: {
     badge: 'Portal Khusus Owner (owner.html)',
     title: 'Login Owner',
@@ -29,8 +46,8 @@ const PORTAL_THEMES = {
     iconBg: 'bg-amber-400 text-stone-950 shadow-amber-500/25',
     badgeClass: 'bg-amber-400/20 text-amber-300',
     buttonClass: 'bg-amber-500 hover:bg-amber-400 text-stone-950',
-    placeholderNip: 'Contoh: 199505052022031002',
-    placeholderName: 'Contoh: Rafi Bagas',
+    placeholderNip: 'Masukkan NIP Owner',
+    placeholderName: 'Masukkan Nama Owner',
     Icon: Crown,
   },
   admin: {
@@ -42,28 +59,29 @@ const PORTAL_THEMES = {
     iconBg: 'bg-teal-400 text-slate-950 shadow-teal-500/25',
     badgeClass: 'bg-teal-500/20 text-teal-300',
     buttonClass: 'bg-teal-600 hover:bg-teal-700 text-white',
-    placeholderNip: 'Contoh: 199001012020011001',
-    placeholderName: 'Contoh: Admin Ruang Aset',
+    placeholderNip: 'Masukkan NIP Admin',
+    placeholderName: 'Masukkan Nama Admin',
     Icon: ShieldCheck,
   },
   user: {
     badge: 'Portal User Biasa (index.html)',
-    title: 'Verifikasi User / Pegawai Lab',
+    title: 'Login User / Pegawai Lab',
     subtitle:
       'Masukkan NIP & Nama yang telah didaftarkan oleh Admin untuk mengajukan permintaan barang dan melakukan scan Barcode/QR.',
     headerBg: 'bg-slate-900',
     iconBg: 'bg-sky-400 text-slate-950 shadow-sky-500/25',
     badgeClass: 'bg-sky-500/20 text-sky-300',
     buttonClass: 'bg-sky-600 hover:bg-sky-700 text-white',
-    placeholderNip: 'Contoh: 200101012024011001',
-    placeholderName: 'Contoh: Budi Laboran',
+    placeholderNip: 'Masukkan NIP Pegawai',
+    placeholderName: 'Masukkan Nama Pegawai',
     Icon: UserCheck,
   },
 };
 
-export default function PortalLoginCard({ portal = 'user', onSuccess }) {
+export default function PortalLoginCard({ portal = 'auto', onSuccess, showPublicCatalogLink = false }) {
   const { login, revokedNotice } = useAuth();
-  const theme = PORTAL_THEMES[portal] || PORTAL_THEMES.user;
+  const pwa = usePWAInstall();
+  const theme = PORTAL_THEMES[portal] || PORTAL_THEMES.auto;
   const Icon = theme.Icon;
 
   const [nip, setNip] = useState('');
@@ -122,8 +140,18 @@ export default function PortalLoginCard({ portal = 'user', onSuccess }) {
     setErrorMsg('');
 
     try {
-      await login({ nip, name });
-      onSuccess?.();
+      const res = await login({ nip, name, portalOverride: portal });
+      if (portal === 'auto' && res?.user) {
+        if (res.user.role === 'owner') {
+          window.location.href = '/owner.html';
+          return;
+        }
+        if (res.user.role === 'admin') {
+          window.location.href = '/admin.html';
+          return;
+        }
+      }
+      onSuccess?.(res);
     } catch (err) {
       setErrorMsg(err.message);
       if (err.data) {
@@ -144,20 +172,59 @@ export default function PortalLoginCard({ portal = 'user', onSuccess }) {
 
   return (
     <div className="w-full max-w-md mx-auto">
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
         <div className={`${theme.headerBg} text-white px-6 py-6`}>
-          <div className="flex items-center gap-3">
-            <div className={`h-12 w-12 rounded-2xl flex items-center justify-center shadow-lg ${theme.iconBg}`}>
-              <Icon className="w-7 h-7 stroke-[2.2]" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className={`h-12 w-12 rounded-2xl flex items-center justify-center shadow-lg ${theme.iconBg}`}>
+                <Icon className="w-7 h-7 stroke-[2.2]" />
+              </div>
+              <div>
+                <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${theme.badgeClass}`}>
+                  {theme.badge}
+                </span>
+                <h2 className="text-xl font-extrabold mt-1">{theme.title}</h2>
+              </div>
             </div>
-            <div>
-              <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${theme.badgeClass}`}>
-                {theme.badge}
-              </span>
-              <h2 className="text-xl font-extrabold mt-1">{theme.title}</h2>
-            </div>
+            {!pwa.isInstalled && (
+              <button
+                type="button"
+                onClick={pwa.triggerInstall}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 transition shrink-0"
+                title="Install Aplikasi di HP / Laptop"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Install
+              </button>
+            )}
           </div>
           <p className="text-xs text-slate-300 mt-3 leading-relaxed">{theme.subtitle}</p>
+
+          {portal === 'auto' && (
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              <a
+                href="/owner.html"
+                className="rounded-xl bg-amber-400/10 border border-amber-400/25 px-2 py-2 hover:bg-amber-400/20 transition"
+              >
+                <Crown className="w-4 h-4 text-amber-300 mx-auto" />
+                <span className="block text-[11px] font-bold text-amber-200 mt-1">Owner</span>
+                <span className="block text-[9px] text-slate-400">owner.html</span>
+              </a>
+              <a
+                href="/admin.html"
+                className="rounded-xl bg-teal-400/10 border border-teal-400/25 px-2 py-2 hover:bg-teal-400/20 transition"
+              >
+                <ShieldCheck className="w-4 h-4 text-teal-300 mx-auto" />
+                <span className="block text-[11px] font-bold text-teal-200 mt-1">Admin</span>
+                <span className="block text-[9px] text-slate-400">admin.html</span>
+              </a>
+              <div className="rounded-xl bg-sky-400/10 border border-sky-400/25 px-2 py-2">
+                <UserCheck className="w-4 h-4 text-sky-300 mx-auto" />
+                <span className="block text-[11px] font-bold text-sky-200 mt-1">User Biasa</span>
+                <span className="block text-[9px] text-slate-400">Scan & Minta</span>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="p-6 space-y-5">
@@ -259,9 +326,19 @@ export default function PortalLoginCard({ portal = 'user', onSuccess }) {
                 ? `Terkunci (${formatCountdown(lockState.remaining_seconds)})`
                 : submitting
                 ? 'Memverifikasi NIP & Nama...'
-                : theme.title}
+                : 'Masuk ke RuangAset'}
             </button>
           </form>
+
+          {showPublicCatalogLink && (
+            <a
+              href="/katalog-publik"
+              className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center gap-2 transition"
+            >
+              <Globe className="w-4 h-4 text-sky-600" />
+              Lihat Katalog Stok Publik (Tanpa Login)
+            </a>
+          )}
 
           <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5 text-[11px] text-slate-600">
             <p className="font-bold text-slate-800 flex items-center gap-1.5">
@@ -279,26 +356,27 @@ export default function PortalLoginCard({ portal = 'user', onSuccess }) {
             </ul>
           </div>
 
-          {/* Portal Switcher Links */}
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-center gap-4 text-xs font-semibold text-slate-500">
-            {portal !== 'user' && (
-              <a href="/index.html" className="hover:text-sky-600 transition">
-                Portal User Biasa
+          {portal !== 'auto' && (
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-center gap-4 text-xs font-semibold text-slate-500">
+              <a href="/" className="hover:text-teal-600 transition">
+                Halaman Login Utama
               </a>
-            )}
-            {portal !== 'admin' && (
-              <a href="/admin.html" className="hover:text-teal-600 transition">
-                Portal Admin
-              </a>
-            )}
-            {portal !== 'owner' && (
-              <a href="/owner.html" className="hover:text-amber-600 transition">
-                Portal Owner
-              </a>
-            )}
-          </div>
+              {portal !== 'admin' && (
+                <a href="/admin.html" className="hover:text-teal-600 transition">
+                  Portal Admin
+                </a>
+              )}
+              {portal !== 'owner' && (
+                <a href="/owner.html" className="hover:text-amber-600 transition">
+                  Portal Owner
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </div>
+
+      <InstallGuideModal pwa={pwa} />
     </div>
   );
 }
