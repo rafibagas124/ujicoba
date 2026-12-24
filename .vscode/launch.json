@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Buka RuangAset di Browser (localhost:3001)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3001",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Start RuangAset Server"
+    },
+    {
+      "name": "Jalankan Mode Dev (Vite + API)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Start RuangAset Dev"
+    }
+  ]
+}

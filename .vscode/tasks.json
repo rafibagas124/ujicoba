@@ -1,0 +1,37 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start RuangAset Server",
+      "type": "shell",
+      "command": "node -e \"fetch('http://localhost:3001/api/dashboard').then(() => { console.log('Server Ruang Aset berjalan di http://localhost:3001'); }).catch(() => { import('./server/index.js'); });\"",
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "Server Ruang Aset berjalan"
+        }
+      }
+    },
+    {
+      "label": "Start RuangAset Dev",
+      "type": "shell",
+      "command": "npm run dev",
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "Local:.*http://localhost:5173"
+        }
+      }
+    }
+  ]
+}
