@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const dbPath = path.join(__dirname, '..', 'ruang_aset.db');
+const dbPath = process.env.VERCEL
+  ? path.join('/tmp', 'ruang_aset.db')
+  : path.join(__dirname, '..', 'ruang_aset.db');
 
 export const db = new DatabaseSync(dbPath);
 
@@ -113,6 +115,9 @@ export function initDatabase() {
   ).run();
   db.prepare(
     `INSERT OR IGNORE INTO system_settings (key, value) VALUES ('maintenance_message', 'Sistem sedang dalam pemeliharaan rutin. Data akan diperbarui otomatis setelah selesai.')`
+  ).run();
+  db.prepare(
+    `INSERT OR IGNORE INTO system_settings (key, value) VALUES ('data_revision', '1')`
   ).run();
 
   const userCount = db.prepare('SELECT COUNT(*) AS count FROM users').get().count;

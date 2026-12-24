@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/owner", "destination": "/owner.html" },
+    { "source": "/owner/(.*)", "destination": "/owner.html" },
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin/(.*)", "destination": "/admin.html" },
+    { "source": "/((?!assets/|icons/|manifest\\.webmanifest|sw\\.js|owner\\.html|admin\\.html|index\\.html|api/).*)", "destination": "/index.html" }
+  ]
+}

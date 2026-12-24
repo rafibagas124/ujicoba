@@ -423,10 +423,14 @@ app.delete('/api/admin/regular-users/:id', requireAdmin, (req, res) => {
 });
 
 // ===================== REAL-TIME SSE & SYSTEM STATUS =====================
+const IS_VERCEL = Boolean(process.env.VERCEL);
 const sseClients = new Set();
 
 function getAppVersion() {
   try {
+    if (process.env.VERCEL_DEPLOYMENT_ID) {
+      return `vercel-${process.env.VERCEL_DEPLOYMENT_ID}`;
+    }
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
     const distHtml = path.join(__dirname, '..', 'dist', 'index.html');
     const buildStamp = fs.existsSync(distHtml)
@@ -436,6 +440,20 @@ function getAppVersion() {
   } catch {
     return '1.0.0-0';
   }
+}
+
+function getDataRevision() {
+  const row = db.prepare(`SELECT value FROM system_settings WHERE key = 'data_revision'`).get();
+  return parseInt(row?.value || '1', 10) || 1;
+}
+
+function bumpDataRevision() {
+  const next = getDataRevision() + 1;
+  db.prepare(
+    `INSERT INTO system_settings (key, value, updated_at) VALUES ('data_revision', ?, datetime('now', 'localtime'))
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  ).run(String(next));
+  return next;
 }
 
 function getMaintenanceState() {
@@ -451,8 +469,12 @@ function getMaintenanceState() {
 }
 
 function broadcastEvent(eventName, payload = {}) {
+  if (eventName === 'data_changed' || eventName === 'account_revoked') {
+    bumpDataRevision();
+  }
   const data = JSON.stringify({
     ...payload,
+    data_revision: getDataRevision(),
     timestamp: new Date().toISOString(),
   });
   for (const client of sseClients) {
@@ -464,16 +486,18 @@ function broadcastEvent(eventName, payload = {}) {
   }
 }
 
-// Keep-alive heartbeat every 25s
-setInterval(() => {
-  for (const client of sseClients) {
-    try {
-      client.write(`: heartbeat\n\n`);
-    } catch {
-      sseClients.delete(client);
+// Keep-alive heartbeat every 25s (hanya untuk server persistent non-serverless)
+if (!IS_VERCEL) {
+  setInterval(() => {
+    for (const client of sseClients) {
+      try {
+        client.write(`: heartbeat\n\n`);
+      } catch {
+        sseClients.delete(client);
+      }
     }
-  }
-}, 25000);
+  }, 25000);
+}
 
 app.get('/api/system/status', (req, res) => {
   try {
@@ -481,6 +505,8 @@ app.get('/api/system/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       online: true,
+      sse_supported: !IS_VERCEL,
+      data_revision: getDataRevision(),
       version: getAppVersion(),
       ...state,
       connected_clients: sseClients.size,
@@ -1258,10 +1284,14 @@ function getLocalIP() {
   return null;
 }
 
-app.listen(PORT, '0.0.0.0', () => {
-  const lanIp = getLocalIP();
-  console.log(`Server Ruang Aset berjalan di http://localhost:${PORT}`);
-  if (lanIp) {
-    console.log(`Akses dari HP / perangkat satu Wi-Fi: http://${lanIp}:${PORT}`);
-  }
-});
+if (!IS_VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    const lanIp = getLocalIP();
+    console.log(`Server Ruang Aset berjalan di http://localhost:${PORT}`);
+    if (lanIp) {
+      console.log(`Akses dari HP / perangkat satu Wi-Fi: http://${lanIp}:${PORT}`);
+    }
+  });
+}
+
+export default app;

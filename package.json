@@ -2,6 +2,9 @@
   "name": "ruang-aset-lab",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "description": "Sistem Manajemen Ruang Aset, Permintaan Lab, dan Scan Barcode/QR Stok Barang",
   "type": "module",
   "scripts": {
