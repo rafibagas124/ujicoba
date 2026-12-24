@@ -9,7 +9,9 @@
     "server": "node server/index.js",
     "client": "vite",
     "build": "vite build",
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "push": "node scripts/auto-push.js",
+    "auto-push": "node scripts/auto-push.js --watch"
   },
   "dependencies": {
     "cors": "^2.8.5",
