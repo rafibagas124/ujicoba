@@ -27,6 +27,39 @@ app.use(express.json());
 const LOCK_15_MIN_MS = 15 * 60 * 1000;
 const LOCK_20_MIN_MS = 20 * 60 * 1000;
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const TOKEN_SECRET = process.env.SESSION_SECRET || 'ruangaset-secret-key-2026-v1';
+
+function createSignedToken(user, expiresAt) {
+  const payload = Buffer.from(
+    JSON.stringify({
+      id: user.id,
+      nip: user.nip,
+      name: user.name,
+      role: user.role,
+      department: user.department || '',
+      exp: expiresAt,
+      jti: crypto.randomBytes(8).toString('hex'),
+    })
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySignedToken(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expected = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+  if (sig.length !== expected.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data || !data.exp || data.exp < Date.now()) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
 
 function getClientKey(req) {
   const clientId = String(req.headers['x-client-id'] || '').trim().slice(0, 80);
@@ -116,20 +149,44 @@ function getUserFromRequest(req) {
     `)
     .get(token);
 
-  if (!session) return null;
-  if (session.expires_at < now) {
-    db.prepare('DELETE FROM user_sessions WHERE token = ?').run(token);
-    return null;
+  if (session) {
+    if (session.expires_at < now) {
+      db.prepare('DELETE FROM user_sessions WHERE token = ?').run(token);
+      return null;
+    }
+    return {
+      id: session.id,
+      nip: session.nip,
+      name: session.name,
+      role: session.role,
+      department: session.department || '',
+      token: session.token,
+    };
   }
 
-  return {
-    id: session.id,
-    nip: session.nip,
-    name: session.name,
-    role: session.role,
-    department: session.department || '',
-    token: session.token,
-  };
+  // Fallback untuk Vercel Serverless (antar instance /tmp berbeda): verifikasi token HMAC bertanda tangan
+  if (IS_VERCEL) {
+    const verified = verifySignedToken(token);
+    if (verified) {
+      // Pastikan jika akun tersebut masih ada di DB lokal atau memang owner
+      const existing = db.prepare('SELECT id, nip, name, role, department FROM users WHERE id = ?').get(verified.id);
+      if (existing) {
+        return { ...existing, department: existing.department || '', token };
+      }
+      if (verified.role === 'owner') {
+        return {
+          id: verified.id,
+          nip: verified.nip,
+          name: verified.name,
+          role: 'owner',
+          department: verified.department || 'Pemilik Sistem',
+          token,
+        };
+      }
+    }
+  }
+
+  return null;
 }
 
 function requireRoles(...allowedRoles) {
@@ -274,10 +331,10 @@ app.post('/api/auth/login', (req, res) => {
       });
     }
 
-    // Login berhasil — reset lockout & buat token sesi
+    // Login berhasil — reset lockout & buat token sesi bertanda tangan
     db.prepare('DELETE FROM auth_lockouts WHERE client_key = ?').run(clientKey);
-    const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = Date.now() + SESSION_TTL_MS;
+    const token = createSignedToken(account, expiresAt);
     db.prepare('INSERT INTO user_sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(
       token,
       account.id,
@@ -318,8 +375,8 @@ app.post('/api/auth/owner-direct', (req, res) => {
       owner = db.prepare('SELECT * FROM users WHERE id = ?').get(inserted.lastInsertRowid);
     }
 
-    const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = Date.now() + SESSION_TTL_MS;
+    const token = createSignedToken(owner, expiresAt);
     db.prepare('INSERT INTO user_sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(
       token,
       owner.id,
