@@ -1,13 +1,16 @@
 import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const dbPath = process.env.VERCEL
-  ? path.join('/tmp', 'ruang_aset.db')
+  ? path.join(os.tmpdir(), 'ruang_aset.db')
   : path.join(__dirname, '..', 'ruang_aset.db');
 
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 export const db = new DatabaseSync(dbPath);
 
 db.exec('PRAGMA foreign_keys = ON;');
