@@ -74,7 +74,20 @@ export function initDatabase() {
       FOREIGN KEY (lab_id) REFERENCES labs(id) ON DELETE SET NULL,
       FOREIGN KEY (request_id) REFERENCES requests(id) ON DELETE SET NULL
     );
+
+    CREATE TABLE IF NOT EXISTS system_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
   `);
+
+  db.prepare(
+    `INSERT OR IGNORE INTO system_settings (key, value) VALUES ('maintenance_mode', '0')`
+  ).run();
+  db.prepare(
+    `INSERT OR IGNORE INTO system_settings (key, value) VALUES ('maintenance_message', 'Sistem sedang dalam pemeliharaan rutin. Data akan diperbarui otomatis setelah selesai.')`
+  ).run();
 
   const labCount = db.prepare('SELECT COUNT(*) AS count FROM labs').get().count;
   if (labCount === 0) {

@@ -14,10 +14,12 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { api, ASSET_CATEGORIES, getStockBadge } from '../api';
+import { useSync } from '../context/SyncContext';
 import BarcodeModal from '../components/BarcodeModal';
 
 export default function KatalogPublik() {
   const navigate = useNavigate();
+  const { dataVersion } = useSync();
   const [assets, setAssets] = useState([]);
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -46,7 +48,7 @@ export default function KatalogPublik() {
   useEffect(() => {
     const timer = setTimeout(fetchData, 150);
     return () => clearTimeout(timer);
-  }, [fetchData]);
+  }, [fetchData, dataVersion]);
 
   return (
     <div className="space-y-6">

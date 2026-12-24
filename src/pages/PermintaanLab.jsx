@@ -13,6 +13,7 @@ import {
   Building2,
 } from 'lucide-react';
 import { api, formatDateTime } from '../api';
+import { useSync } from '../context/SyncContext';
 
 const STATUS_STYLES = {
   Menunggu: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20',
@@ -23,6 +24,7 @@ const STATUS_STYLES = {
 
 export default function PermintaanLab() {
   const navigate = useNavigate();
+  const { dataVersion } = useSync();
   const [searchParams] = useSearchParams();
   const preselectedAssetId = searchParams.get('asset_id') || '';
 
@@ -79,7 +81,7 @@ export default function PermintaanLab() {
 
   useEffect(() => {
     loadAll();
-  }, [loadAll]);
+  }, [loadAll, dataVersion]);
 
   const selectedAssetObj = assets.find((a) => String(a.id) === String(form.asset_id));
 

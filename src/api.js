@@ -67,6 +67,11 @@ export const api = {
     const qs = query.toString();
     return request(`/logs${qs ? `?${qs}` : ''}`);
   },
+
+  // System Status & Maintenance
+  getSystemStatus: () => request('/system/status'),
+  setMaintenanceMode: (payload) =>
+    request('/system/maintenance', { method: 'POST', body: JSON.stringify(payload) }),
 };
 
 export const ASSET_CATEGORIES = [

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ruangaset-pwa-v1';
+const CACHE_NAME = 'ruangaset-pwa-v2';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
@@ -27,13 +27,19 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
 
-  // Never cache live API calls — always fetch fresh from server
+  // Never cache live API or SSE stream — always fetch fresh from server
   if (url.pathname.startsWith('/api/')) {
     return;
   }
@@ -52,7 +58,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets (JS/CSS/icons): network-first with cache fallback
+  // Static assets: network-first with cache fallback
   if (url.origin === self.location.origin) {
     event.respondWith(
       fetch(request)

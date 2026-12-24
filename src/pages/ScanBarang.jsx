@@ -17,6 +17,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { api, formatDateTime, getStockBadge } from '../api';
+import { useSync } from '../context/SyncContext';
 
 function playBeep(success = true) {
   try {
@@ -40,6 +41,7 @@ function playBeep(success = true) {
 
 export default function ScanBarang() {
   const [searchParams] = useSearchParams();
+  const { dataVersion } = useSync();
   const initialRequestId = searchParams.get('request_id') || '';
 
   const [mode, setMode] = useState('usb'); // 'usb' | 'camera'
@@ -102,7 +104,7 @@ export default function ScanBarang() {
 
   useEffect(() => {
     loadReferenceData();
-  }, [loadReferenceData]);
+  }, [loadReferenceData, dataVersion]);
 
   // Auto-focus USB scanner input
   useEffect(() => {

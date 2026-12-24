@@ -22,6 +22,131 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json());
 
+// ===================== REAL-TIME SSE & SYSTEM STATUS =====================
+const sseClients = new Set();
+
+function getAppVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    const distHtml = path.join(__dirname, '..', 'dist', 'index.html');
+    const buildStamp = fs.existsSync(distHtml)
+      ? Math.floor(fs.statSync(distHtml).mtimeMs)
+      : 0;
+    return `${pkg.version || '1.0.0'}-${buildStamp}`;
+  } catch {
+    return '1.0.0-0';
+  }
+}
+
+function getMaintenanceState() {
+  const modeRow = db.prepare(`SELECT value, updated_at FROM system_settings WHERE key = 'maintenance_mode'`).get();
+  const msgRow = db.prepare(`SELECT value FROM system_settings WHERE key = 'maintenance_message'`).get();
+  return {
+    maintenance: modeRow?.value === '1',
+    maintenance_message:
+      msgRow?.value ||
+      'Sistem sedang dalam pemeliharaan rutin. Data akan diperbarui otomatis setelah selesai.',
+    updated_at: modeRow?.updated_at || null,
+  };
+}
+
+function broadcastEvent(eventName, payload = {}) {
+  const data = JSON.stringify({
+    ...payload,
+    timestamp: new Date().toISOString(),
+  });
+  for (const client of sseClients) {
+    try {
+      client.write(`event: ${eventName}\ndata: ${data}\n\n`);
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}
+
+// Keep-alive heartbeat every 25s
+setInterval(() => {
+  for (const client of sseClients) {
+    try {
+      client.write(`: heartbeat\n\n`);
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}, 25000);
+
+app.get('/api/system/status', (req, res) => {
+  try {
+    const state = getMaintenanceState();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      online: true,
+      version: getAppVersion(),
+      ...state,
+      connected_clients: sseClients.size,
+      server_time: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/system/maintenance', (req, res) => {
+  try {
+    const { maintenance, message } = req.body;
+    const isMaint = Boolean(maintenance);
+    db.prepare(
+      `UPDATE system_settings SET value = ?, updated_at = datetime('now', 'localtime') WHERE key = 'maintenance_mode'`
+    ).run(isMaint ? '1' : '0');
+
+    if (typeof message === 'string' && message.trim()) {
+      db.prepare(
+        `UPDATE system_settings SET value = ?, updated_at = datetime('now', 'localtime') WHERE key = 'maintenance_message'`
+      ).run(message.trim());
+    }
+
+    const state = getMaintenanceState();
+    broadcastEvent('maintenance_changed', {
+      ...state,
+      version: getAppVersion(),
+    });
+
+    // When maintenance finishes, also trigger data refresh across all clients
+    if (!isMaint) {
+      broadcastEvent('data_changed', { scope: 'all', reason: 'maintenance_finished' });
+    }
+
+    res.json({
+      success: true,
+      version: getAppVersion(),
+      ...state,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/events', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  sseClients.add(res);
+
+  const initialPayload = JSON.stringify({
+    online: true,
+    version: getAppVersion(),
+    ...getMaintenanceState(),
+    timestamp: new Date().toISOString(),
+  });
+  res.write(`event: connected\ndata: ${initialPayload}\n\n`);
+
+  req.on('close', () => {
+    sseClients.delete(res);
+  });
+});
+
 // ===================== DASHBOARD =====================
 app.get('/api/dashboard', (req, res) => {
   try {
@@ -117,6 +242,7 @@ app.post('/api/labs', (req, res) => {
       .prepare('INSERT INTO labs (code, name, pic, location) VALUES (?, ?, ?, ?)')
       .run(cleanCode, name.trim(), pic.trim(), location.trim());
     const lab = db.prepare('SELECT * FROM labs WHERE id = ?').get(result.lastInsertRowid);
+    broadcastEvent('data_changed', { scope: 'labs', action: 'create', id: lab.id });
     res.status(201).json(lab);
   } catch (err) {
     if (err.message.includes('UNIQUE')) {
@@ -224,6 +350,7 @@ app.post('/api/assets', (req, res) => {
       `).run(created.id, created.code, created.name, parsedStock, parsedStock, actor);
     }
 
+    broadcastEvent('data_changed', { scope: 'assets', action: 'create', id: created.id });
     res.status(201).json(created);
   } catch (err) {
     if (err.message.includes('UNIQUE')) {
@@ -283,6 +410,7 @@ app.put('/api/assets/:id', (req, res) => {
     }
 
     const updated = db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
+    broadcastEvent('data_changed', { scope: 'assets', action: 'update', id: updated.id });
     res.json(updated);
   } catch (err) {
     if (err.message.includes('UNIQUE')) {
@@ -317,6 +445,7 @@ app.post('/api/assets/:id/restock', (req, res) => {
     `).run(existing.id, existing.code, existing.name, addQty, existing.stock, newStock, actor, note);
 
     const updated = db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
+    broadcastEvent('data_changed', { scope: 'assets', action: 'restock', id: updated.id });
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -331,6 +460,7 @@ app.delete('/api/assets/:id', (req, res) => {
       return res.status(404).json({ error: 'Barang tidak ditemukan.' });
     }
     db.prepare('DELETE FROM assets WHERE id = ?').run(id);
+    broadcastEvent('data_changed', { scope: 'assets', action: 'delete', id });
     res.json({ deleted: true, id });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -435,6 +565,7 @@ app.post('/api/requests', (req, res) => {
       `)
       .get(result.lastInsertRowid);
 
+    broadcastEvent('data_changed', { scope: 'requests', action: 'create', id: created.id });
     res.status(201).json(created);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -471,6 +602,7 @@ app.patch('/api/requests/:id/status', (req, res) => {
       `)
       .get(id);
 
+    broadcastEvent('data_changed', { scope: 'requests', action: 'status', id: updated.id });
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -600,6 +732,13 @@ app.post('/api/scan/deduct', (req, res) => {
           WHERE sl.id = ?
         `)
         .get(logResult.lastInsertRowid);
+
+      broadcastEvent('data_changed', {
+        scope: 'scan',
+        action: 'deduct',
+        asset_id: asset.id,
+        code: asset.code,
+      });
 
       res.json({
         success: true,

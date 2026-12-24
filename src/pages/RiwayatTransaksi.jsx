@@ -8,6 +8,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { api, formatDateTime } from '../api';
+import { useSync } from '../context/SyncContext';
 
 const TYPE_META = {
   MASUK: {
@@ -28,6 +29,7 @@ const TYPE_META = {
 };
 
 export default function RiwayatTransaksi() {
+  const { dataVersion } = useSync();
   const [logs, setLogs] = useState([]);
   const [typeFilter, setTypeFilter] = useState('Semua');
   const [search, setSearch] = useState('');
@@ -48,7 +50,7 @@ export default function RiwayatTransaksi() {
   useEffect(() => {
     const t = setTimeout(fetchLogs, 150);
     return () => clearTimeout(t);
-  }, [fetchLogs]);
+  }, [fetchLogs, dataVersion]);
 
   const handleExportCSV = () => {
     if (logs.length === 0) return;

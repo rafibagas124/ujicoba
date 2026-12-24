@@ -11,8 +11,10 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
+  Wrench,
 } from 'lucide-react';
 import { api, ASSET_CATEGORIES, ASSET_UNITS, getStockBadge } from '../api';
+import { useSync } from '../context/SyncContext';
 import BarcodeModal from '../components/BarcodeModal';
 
 const EMPTY_FORM = {
@@ -28,7 +30,9 @@ const EMPTY_FORM = {
 };
 
 export default function RuangAset() {
+  const { dataVersion, maintenance, toggleMaintenance } = useSync();
   const [assets, setAssets] = useState([]);
+  const [togglingMaint, setTogglingMaint] = useState(false);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -61,7 +65,28 @@ export default function RuangAset() {
   useEffect(() => {
     const t = setTimeout(fetchAssets, 150);
     return () => clearTimeout(t);
-  }, [fetchAssets]);
+  }, [fetchAssets, dataVersion]);
+
+  const handleToggleMaintenance = async () => {
+    setTogglingMaint(true);
+    try {
+      const next = !maintenance;
+      await toggleMaintenance(
+        next,
+        'Ruang Aset sedang melakukan maintenance & sinkronisasi database. Halaman akan otomatis terbarui setelah selesai.'
+      );
+      showToast(
+        'success',
+        next
+          ? 'Mode Maintenance diaktifkan. Perangkat lain otomatis menunggu dan akan sinkron ulang saat dimatikan.'
+          : 'Mode Maintenance dimatikan! Seluruh perangkat otomatis memperbarui data terbaru.'
+      );
+    } catch (err) {
+      showToast('error', err.message);
+    } finally {
+      setTogglingMaint(false);
+    }
+  };
 
   const openCreateForm = () => {
     setEditingId(null);
@@ -208,6 +233,18 @@ export default function RuangAset() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleToggleMaintenance}
+            disabled={togglingMaint}
+            className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition ${
+              maintenance
+                ? 'bg-rose-600 border-rose-600 text-white hover:bg-rose-700'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Wrench className="w-4 h-4" />
+            {maintenance ? 'Selesaikan Maintenance' : 'Mode Maintenance'}
+          </button>
           <button
             onClick={handleBatchPrintQR}
             disabled={assets.length === 0}

@@ -8,8 +8,13 @@ import {
   Boxes,
   Menu,
   X,
+  Wifi,
+  WifiOff,
+  Wrench,
+  RefreshCw,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useSync } from '../context/SyncContext';
 import {
   usePWAInstall,
   SidebarInstallCard,
@@ -64,8 +69,36 @@ export default function Layout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const pwa = usePWAInstall();
+  const sync = useSync();
 
   const currentNav = NAV_ITEMS.find((item) => item.to === location.pathname) || NAV_ITEMS[0];
+  const isAdminRoute = location.pathname === '/ruang-aset';
+
+  const statusMeta =
+    sync.connectionState === 'maintenance'
+      ? {
+          label: 'Mode Maintenance',
+          dot: 'bg-rose-500 animate-pulse',
+          text: 'text-rose-300',
+          bg: 'bg-rose-500/10 border-rose-500/25',
+          Icon: Wrench,
+        }
+      : sync.connectionState === 'reconnecting'
+      ? {
+          label: 'Menyambung Ulang...',
+          dot: 'bg-amber-400 animate-ping',
+          text: 'text-amber-300',
+          bg: 'bg-amber-500/10 border-amber-500/25',
+          Icon: WifiOff,
+        }
+      : {
+          label: 'Auto-Sync Real-Time',
+          dot: 'bg-emerald-400',
+          text: 'text-emerald-300',
+          bg: 'bg-slate-800/80 border-slate-700/70',
+          Icon: Wifi,
+        };
+  const StatusIcon = statusMeta.Icon;
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
@@ -135,6 +168,18 @@ export default function Layout({ children }) {
         </nav>
 
         <div className="p-4 border-t border-slate-800/80 space-y-3">
+          <div className={`rounded-xl border px-3 py-2.5 flex items-center gap-2.5 ${statusMeta.bg}`}>
+            <span className={`w-2 h-2 rounded-full shrink-0 ${statusMeta.dot}`} />
+            <div className="min-w-0 flex-1">
+              <p className={`text-[11px] font-bold flex items-center gap-1.5 ${statusMeta.text}`}>
+                <StatusIcon className="w-3.5 h-3.5 shrink-0" />
+                {statusMeta.label}
+              </p>
+              <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                Sinkron: {sync.lastSyncedAt.toLocaleTimeString('id-ID')}
+              </p>
+            </div>
+          </div>
           <SidebarInstallCard pwa={pwa} />
           <div className="rounded-xl bg-slate-800/70 p-3.5 border border-slate-700/60">
             <p className="text-xs font-semibold text-slate-200">Alur Sistem</p>
@@ -218,8 +263,66 @@ export default function Layout({ children }) {
 
       {/* Main Content */}
       <main className="flex-1 lg:pl-72 pt-14 lg:pt-0 min-w-0">
+        {/* Global Auto-Sync / Reconnect / Maintenance Status Banners */}
+        {sync.connectionState === 'reconnecting' && (
+          <div className="bg-amber-500 text-slate-950 px-4 py-2.5 text-xs font-bold flex items-center justify-center gap-2">
+            <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+            <span>
+              Server sedang restart atau maintenance — mencoba menyambung & memperbarui data otomatis...
+            </span>
+          </div>
+        )}
+
+        {sync.maintenance && isAdminRoute && (
+          <div className="bg-rose-600 text-white px-4 py-2.5 text-xs font-bold flex items-center justify-center gap-2">
+            <Wrench className="w-4 h-4 shrink-0" />
+            <span>
+              Mode Maintenance AKTIF — Pengguna lain sedang melihat layar pemeliharaan. Matikan di halaman Ruang Aset jika selesai agar semua perangkat otomatis terbarui.
+            </span>
+          </div>
+        )}
+
+        {sync.syncNotice && (
+          <div
+            className={`px-4 py-2.5 text-xs font-bold flex items-center justify-center gap-2 ${
+              sync.syncNotice.tone === 'info'
+                ? 'bg-sky-600 text-white'
+                : 'bg-emerald-600 text-white'
+            }`}
+          >
+            <RefreshCw className={`w-4 h-4 shrink-0 ${sync.updatingApp ? 'animate-spin' : ''}`} />
+            <span>{sync.syncNotice.text}</span>
+          </div>
+        )}
+
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
-          {children}
+          {sync.maintenance && !isAdminRoute ? (
+            <div className="min-h-[65vh] flex items-center justify-center">
+              <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center space-y-4">
+                <div className="h-16 w-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+                  <Wrench className="w-8 h-8" />
+                </div>
+                <div>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 mb-2">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    Pemeliharaan Sistem Berlangsung
+                  </span>
+                  <h2 className="text-xl font-extrabold text-slate-900 mt-1">
+                    Aplikasi Sedang Maintenance
+                  </h2>
+                  <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+                    {sync.maintenanceMessage ||
+                      'Sistem sedang dalam pemeliharaan rutin. Data akan diperbarui otomatis setelah selesai.'}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-100 p-3.5 text-xs text-slate-500">
+                  Anda tidak perlu menutup atau refresh halaman ini. Begitu maintenance selesai, seluruh data dan aplikasi akan <strong>diperbarui secara otomatis</strong>.
+                </div>
+              </div>
+            </div>
+          ) : (
+            children
+          )}
         </div>
       </main>
 
