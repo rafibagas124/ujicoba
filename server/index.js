@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,6 +22,299 @@ const PORT = process.env.PORT || 3001;
 
 app.use(cors());
 app.use(express.json());
+
+// ===================== AUTH & LOCKOUT (NIP + NAMA) =====================
+const LOCK_15_MIN_MS = 15 * 60 * 1000;
+const LOCK_20_MIN_MS = 20 * 60 * 1000;
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
+function getClientKey(req) {
+  const clientId = String(req.headers['x-client-id'] || '').trim().slice(0, 80);
+  const ip =
+    String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+    req.socket?.remoteAddress ||
+    'local';
+  return clientId ? `${ip}::${clientId}` : ip;
+}
+
+function getLockoutState(clientKey) {
+  const now = Date.now();
+  let row = db.prepare('SELECT * FROM auth_lockouts WHERE client_key = ?').get(clientKey);
+  if (!row) {
+    return {
+      locked: false,
+      failed_attempts: 0,
+      locked_until: 0,
+      remaining_seconds: 0,
+      lock_minutes: 0,
+    };
+  }
+
+  // Active lockout
+  if (row.locked_until > now) {
+    const remaining_seconds = Math.ceil((row.locked_until - now) / 1000);
+    const lock_minutes = row.failed_attempts >= 6 ? 20 : 15;
+    return {
+      locked: true,
+      failed_attempts: row.failed_attempts,
+      locked_until: row.locked_until,
+      remaining_seconds,
+      lock_minutes,
+    };
+  }
+
+  // Lockout expired
+  if (row.locked_until > 0 && row.locked_until <= now) {
+    if (row.failed_attempts >= 6) {
+      // Setelah pemblokiran 20 menit selesai, reset counter agar bisa mulai input kembali
+      db.prepare(
+        `UPDATE auth_lockouts SET failed_attempts = 0, locked_until = 0, last_attempt_at = datetime('now', 'localtime') WHERE client_key = ?`
+      ).run(clientKey);
+      return {
+        locked: false,
+        failed_attempts: 0,
+        locked_until: 0,
+        remaining_seconds: 0,
+        lock_minutes: 0,
+      };
+    } else {
+      // Setelah pemblokiran 15 menit selesai, buka kunci tapi pertahankan counter (3) agar salah ke-6 jadi 20 menit
+      db.prepare(
+        `UPDATE auth_lockouts SET locked_until = 0, last_attempt_at = datetime('now', 'localtime') WHERE client_key = ?`
+      ).run(clientKey);
+      return {
+        locked: false,
+        failed_attempts: row.failed_attempts,
+        locked_until: 0,
+        remaining_seconds: 0,
+        lock_minutes: 0,
+      };
+    }
+  }
+
+  return {
+    locked: false,
+    failed_attempts: row.failed_attempts,
+    locked_until: 0,
+    remaining_seconds: 0,
+    lock_minutes: 0,
+  };
+}
+
+function getAdminFromRequest(req) {
+  const authHeader = String(req.headers.authorization || '');
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) return null;
+
+  const now = Date.now();
+  const session = db
+    .prepare(`
+      SELECT s.token, s.expires_at, u.id, u.nip, u.name, u.role
+      FROM admin_sessions s
+      JOIN admin_users u ON s.admin_id = u.id
+      WHERE s.token = ?
+    `)
+    .get(token);
+
+  if (!session) return null;
+  if (session.expires_at < now) {
+    db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(token);
+    return null;
+  }
+
+  return {
+    id: session.id,
+    nip: session.nip,
+    name: session.name,
+    role: session.role,
+    token: session.token,
+  };
+}
+
+function requireAdmin(req, res, next) {
+  const admin = getAdminFromRequest(req);
+  if (!admin) {
+    return res.status(401).json({
+      error: 'Akses ditolak. Fitur ini khusus Admin / Host. Silakan login menggunakan NIP dan Nama terdaftar.',
+    });
+  }
+  req.admin = admin;
+  next();
+}
+
+app.get('/api/auth/lockout-status', (req, res) => {
+  const clientKey = getClientKey(req);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(getLockoutState(clientKey));
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const admin = getAdminFromRequest(req);
+  if (!admin) {
+    return res.json({ authenticated: false, user: null });
+  }
+  res.json({
+    authenticated: true,
+    user: { id: admin.id, nip: admin.nip, name: admin.name, role: admin.role },
+  });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  try {
+    const clientKey = getClientKey(req);
+    const lockState = getLockoutState(clientKey);
+
+    if (lockState.locked) {
+      const mins = Math.ceil(lockState.remaining_seconds / 60);
+      return res.status(429).json({
+        error: `Akses login diblokir selama ${lockState.lock_minutes} menit karena salah memasukkan NIP/Nama ${lockState.failed_attempts} kali. Coba lagi dalam ${mins} menit.`,
+        ...lockState,
+      });
+    }
+
+    const nip = String(req.body?.nip || '').trim();
+    const name = String(req.body?.name || '').trim();
+
+    if (!nip || !name) {
+      return res.status(400).json({ error: 'NIP dan Nama wajib diisi.' });
+    }
+
+    const admin = db
+      .prepare('SELECT * FROM admin_users WHERE TRIM(nip) = ? AND LOWER(TRIM(name)) = LOWER(?)')
+      .get(nip, name);
+
+    if (!admin) {
+      const nextAttempts = lockState.failed_attempts + 1;
+      const now = Date.now();
+      let lockedUntil = 0;
+      let lockMinutes = 0;
+
+      if (nextAttempts === 3) {
+        lockedUntil = now + LOCK_15_MIN_MS;
+        lockMinutes = 15;
+      } else if (nextAttempts >= 6) {
+        lockedUntil = now + LOCK_20_MIN_MS;
+        lockMinutes = 20;
+      }
+
+      db.prepare(`
+        INSERT INTO auth_lockouts (client_key, failed_attempts, locked_until, last_attempt_at)
+        VALUES (?, ?, ?, datetime('now', 'localtime'))
+        ON CONFLICT(client_key) DO UPDATE SET
+          failed_attempts = excluded.failed_attempts,
+          locked_until = excluded.locked_until,
+          last_attempt_at = excluded.last_attempt_at
+      `).run(clientKey, nextAttempts, lockedUntil);
+
+      if (lockedUntil > 0) {
+        const remaining_seconds = Math.ceil((lockedUntil - now) / 1000);
+        return res.status(429).json({
+          error: `NIP atau Nama salah ${nextAttempts} kali! Login diblokir selama ${lockMinutes} menit. Setelah waktu habis, Anda dapat memasukkan NIP dan Nama kembali.`,
+          locked: true,
+          failed_attempts: nextAttempts,
+          locked_until: lockedUntil,
+          remaining_seconds,
+          lock_minutes: lockMinutes,
+        });
+      }
+
+      const nextThreshold = nextAttempts < 3 ? 3 : 6;
+      const nextLockDuration = nextThreshold === 3 ? 15 : 20;
+      const triesLeft = nextThreshold - nextAttempts;
+
+      return res.status(401).json({
+        error: `NIP atau Nama tidak cocok! Kesalahan ke-${nextAttempts}. Tersisa ${triesLeft} percobaan sebelum diblokir ${nextLockDuration} menit.`,
+        locked: false,
+        failed_attempts: nextAttempts,
+        locked_until: 0,
+        remaining_seconds: 0,
+        lock_minutes: 0,
+      });
+    }
+
+    // Login berhasil — reset lockout & buat token sesi
+    db.prepare('DELETE FROM auth_lockouts WHERE client_key = ?').run(clientKey);
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = Date.now() + SESSION_TTL_MS;
+    db.prepare('INSERT INTO admin_sessions (token, admin_id, expires_at) VALUES (?, ?, ?)').run(
+      token,
+      admin.id,
+      expiresAt
+    );
+
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: admin.id,
+        nip: admin.nip,
+        name: admin.name,
+        role: admin.role,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  const admin = getAdminFromRequest(req);
+  if (admin) {
+    db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(admin.token);
+  }
+  res.json({ success: true });
+});
+
+app.get('/api/admin/users', requireAdmin, (req, res) => {
+  try {
+    const users = db
+      .prepare('SELECT id, nip, name, role, created_at FROM admin_users ORDER BY id ASC')
+      .all();
+    res.json(users);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/users', requireAdmin, (req, res) => {
+  try {
+    const nip = String(req.body?.nip || '').trim();
+    const name = String(req.body?.name || '').trim();
+    const role = req.body?.role === 'Host' ? 'Host' : 'Admin';
+    if (!nip || !name) {
+      return res.status(400).json({ error: 'NIP dan Nama wajib diisi.' });
+    }
+    const result = db
+      .prepare('INSERT INTO admin_users (nip, name, role) VALUES (?, ?, ?)')
+      .run(nip, name, role);
+    const created = db
+      .prepare('SELECT id, nip, name, role, created_at FROM admin_users WHERE id = ?')
+      .get(result.lastInsertRowid);
+    res.status(201).json(created);
+  } catch (err) {
+    if (err.message.includes('UNIQUE')) {
+      return res.status(409).json({ error: 'NIP tersebut sudah terdaftar sebagai Admin / Host.' });
+    }
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (id === req.admin.id) {
+      return res.status(400).json({ error: 'Tidak dapat menghapus akun yang sedang Anda gunakan.' });
+    }
+    const total = db.prepare('SELECT COUNT(*) AS count FROM admin_users').get().count;
+    if (total <= 1) {
+      return res.status(400).json({ error: 'Minimal harus ada 1 akun Admin / Host aktif.' });
+    }
+    db.prepare('DELETE FROM admin_users WHERE id = ?').run(id);
+    res.json({ deleted: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // ===================== REAL-TIME SSE & SYSTEM STATUS =====================
 const sseClients = new Set();
@@ -91,7 +385,7 @@ app.get('/api/system/status', (req, res) => {
   }
 });
 
-app.post('/api/system/maintenance', (req, res) => {
+app.post('/api/system/maintenance', requireAdmin, (req, res) => {
   try {
     const { maintenance, message } = req.body;
     const isMaint = Boolean(maintenance);
@@ -231,7 +525,7 @@ app.get('/api/labs', (req, res) => {
   }
 });
 
-app.post('/api/labs', (req, res) => {
+app.post('/api/labs', requireAdmin, (req, res) => {
   try {
     const { code, name, pic, location = '' } = req.body;
     if (!code?.trim() || !name?.trim() || !pic?.trim()) {
@@ -301,7 +595,7 @@ app.get('/api/assets/code/:code', (req, res) => {
   }
 });
 
-app.post('/api/assets', (req, res) => {
+app.post('/api/assets', requireAdmin, (req, res) => {
   try {
     const {
       code,
@@ -360,7 +654,7 @@ app.post('/api/assets', (req, res) => {
   }
 });
 
-app.put('/api/assets/:id', (req, res) => {
+app.put('/api/assets/:id', requireAdmin, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const existing = db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
@@ -420,7 +714,7 @@ app.put('/api/assets/:id', (req, res) => {
   }
 });
 
-app.post('/api/assets/:id/restock', (req, res) => {
+app.post('/api/assets/:id/restock', requireAdmin, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const { quantity, actor = 'Admin Ruang Aset', note = 'Penambahan stok masuk' } = req.body;
@@ -452,7 +746,7 @@ app.post('/api/assets/:id/restock', (req, res) => {
   }
 });
 
-app.delete('/api/assets/:id', (req, res) => {
+app.delete('/api/assets/:id', requireAdmin, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const existing = db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
@@ -572,7 +866,7 @@ app.post('/api/requests', (req, res) => {
   }
 });
 
-app.patch('/api/requests/:id/status', (req, res) => {
+app.patch('/api/requests/:id/status', requireAdmin, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const { status, admin_note = '' } = req.body;

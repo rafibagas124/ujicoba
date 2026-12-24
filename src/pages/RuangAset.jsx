@@ -12,9 +12,12 @@ import {
   AlertCircle,
   X,
   Wrench,
+  Users,
+  ShieldCheck,
 } from 'lucide-react';
 import { api, ASSET_CATEGORIES, ASSET_UNITS, getStockBadge } from '../api';
 import { useSync } from '../context/SyncContext';
+import { useAuth } from '../context/AuthContext';
 import BarcodeModal from '../components/BarcodeModal';
 
 const EMPTY_FORM = {
@@ -31,8 +34,12 @@ const EMPTY_FORM = {
 
 export default function RuangAset() {
   const { dataVersion, maintenance, toggleMaintenance } = useSync();
+  const { admin } = useAuth();
   const [assets, setAssets] = useState([]);
   const [togglingMaint, setTogglingMaint] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [newAdmin, setNewAdmin] = useState({ nip: '', name: '', role: 'Admin' });
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -66,6 +73,41 @@ export default function RuangAset() {
     const t = setTimeout(fetchAssets, 150);
     return () => clearTimeout(t);
   }, [fetchAssets, dataVersion]);
+
+  const openAdminModal = async () => {
+    setShowAdminModal(true);
+    try {
+      const list = await api.getAdminUsers();
+      setAdminUsers(list);
+    } catch (err) {
+      showToast('error', err.message);
+    }
+  };
+
+  const handleAddAdmin = async (e) => {
+    e.preventDefault();
+    try {
+      await api.createAdminUser(newAdmin);
+      setNewAdmin({ nip: '', name: '', role: 'Admin' });
+      const list = await api.getAdminUsers();
+      setAdminUsers(list);
+      showToast('success', 'Akun Admin / Host baru berhasil ditambahkan.');
+    } catch (err) {
+      showToast('error', err.message);
+    }
+  };
+
+  const handleDeleteAdmin = async (u) => {
+    if (!window.confirm(`Hapus akses Admin "${u.name}" (NIP ${u.nip})?`)) return;
+    try {
+      await api.deleteAdminUser(u.id);
+      const list = await api.getAdminUsers();
+      setAdminUsers(list);
+      showToast('success', `Akses "${u.name}" telah dihapus.`);
+    } catch (err) {
+      showToast('error', err.message);
+    }
+  };
 
   const handleToggleMaintenance = async () => {
     setTogglingMaint(true);
@@ -233,6 +275,13 @@ export default function RuangAset() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={openAdminModal}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition"
+          >
+            <Users className="w-4 h-4 text-teal-600" />
+            Kelola Admin
+          </button>
           <button
             onClick={handleToggleMaintenance}
             disabled={togglingMaint}
@@ -634,6 +683,106 @@ export default function RuangAset() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Manage Admin / Host Accounts Modal */}
+      {showAdminModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+          onClick={() => setShowAdminModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-slate-100 bg-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="w-5 h-5 text-teal-400" />
+                <div>
+                  <h3 className="font-bold text-sm">Kelola Akun Admin / Host (NIP & Nama)</h3>
+                  <p className="text-[11px] text-slate-400">NIP & Nama terdaftar digunakan untuk login akses penuh</p>
+                </div>
+              </div>
+              <button onClick={() => setShowAdminModal(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+              <form onSubmit={handleAddAdmin} className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+                <p className="text-xs font-bold text-slate-800">Tambah Admin / Host Baru</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    required
+                    value={newAdmin.nip}
+                    onChange={(e) => setNewAdmin({ ...newAdmin, nip: e.target.value })}
+                    placeholder="NIP Pegawai"
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-mono"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={newAdmin.name}
+                    onChange={(e) => setNewAdmin({ ...newAdmin, name: e.target.value })}
+                    placeholder="Nama Lengkap"
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <select
+                    value={newAdmin.role}
+                    onChange={(e) => setNewAdmin({ ...newAdmin, role: e.target.value })}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+                  >
+                    <option value="Admin">Role: Admin</option>
+                    <option value="Host">Role: Host</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700"
+                  >
+                    + Tambah Akun
+                  </button>
+                </div>
+              </form>
+
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Daftar NIP Terdaftar ({adminUsers.length})
+                </p>
+                {adminUsers.map((u) => (
+                  <div
+                    key={u.id}
+                    className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">
+                        {u.name}{' '}
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 ml-1">
+                          {u.role}
+                        </span>
+                        {admin?.id === u.id && (
+                          <span className="text-[10px] font-semibold text-slate-400 ml-1">(Anda)</span>
+                        )}
+                      </p>
+                      <p className="font-mono text-xs text-slate-500">NIP: {u.nip}</p>
+                    </div>
+                    {admin?.id !== u.id && (
+                      <button
+                        onClick={() => handleDeleteAdmin(u)}
+                        className="p-2 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        title="Hapus akun admin"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

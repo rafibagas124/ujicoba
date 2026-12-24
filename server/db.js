@@ -80,6 +80,29 @@ export function initDatabase() {
       value TEXT NOT NULL,
       updated_at TEXT DEFAULT (datetime('now', 'localtime'))
     );
+
+    CREATE TABLE IF NOT EXISTS admin_users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nip TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'Admin',
+      created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_sessions (
+      token TEXT PRIMARY KEY,
+      admin_id INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      FOREIGN KEY (admin_id) REFERENCES admin_users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS auth_lockouts (
+      client_key TEXT PRIMARY KEY,
+      failed_attempts INTEGER NOT NULL DEFAULT 0,
+      locked_until INTEGER NOT NULL DEFAULT 0,
+      last_attempt_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
   `);
 
   db.prepare(
@@ -88,6 +111,15 @@ export function initDatabase() {
   db.prepare(
     `INSERT OR IGNORE INTO system_settings (key, value) VALUES ('maintenance_message', 'Sistem sedang dalam pemeliharaan rutin. Data akan diperbarui otomatis setelah selesai.')`
   ).run();
+
+  const adminCount = db.prepare('SELECT COUNT(*) AS count FROM admin_users').get().count;
+  if (adminCount === 0) {
+    const insertAdmin = db.prepare(
+      'INSERT INTO admin_users (nip, name, role) VALUES (?, ?, ?)'
+    );
+    insertAdmin.run('199001012020011001', 'Admin Host', 'Host');
+    insertAdmin.run('199505052022031002', 'Rafi Bagas', 'Host');
+  }
 
   const labCount = db.prepare('SELECT COUNT(*) AS count FROM labs').get().count;
   if (labCount === 0) {

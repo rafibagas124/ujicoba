@@ -15,6 +15,10 @@ import {
   Volume2,
   VolumeX,
   ArrowRight,
+  SwitchCamera,
+  Flashlight,
+  FlashlightOff,
+  Sun,
 } from 'lucide-react';
 import { api, formatDateTime, getStockBadge } from '../api';
 import { useSync } from '../context/SyncContext';
@@ -65,6 +69,11 @@ export default function ScanBarang() {
   const [processing, setProcessing] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
+  const [facingMode, setFacingMode] = useState('environment'); // 'environment' (belakang) | 'user' (depan)
+  const [torchOn, setTorchOn] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [screenLightOn, setScreenLightOn] = useState(false);
+  const [flashNotice, setFlashNotice] = useState('');
 
   const usbInputRef = useRef(null);
   const html5QrRef = useRef(null);
@@ -126,6 +135,9 @@ export default function ScanBarang() {
       html5QrRef.current = null;
     }
     setCameraActive(false);
+    setTorchOn(false);
+    setTorchSupported(false);
+    setFlashNotice('');
   }, []);
 
   useEffect(() => {
@@ -235,32 +247,146 @@ export default function ScanBarang() {
     [autoDeduct, executeDeduct, selectedLabId, selectedRequestId, actor, note, soundOn]
   );
 
-  const startCamera = async () => {
+  const getActiveVideoTrack = () => {
+    const videoEl = document.querySelector('#qr-reader video');
+    const stream = videoEl?.srcObject;
+    if (stream && typeof stream.getVideoTracks === 'function') {
+      return stream.getVideoTracks()[0] || null;
+    }
+    return null;
+  };
+
+  const detectTorchSupport = (scanner) => {
+    try {
+      const caps = scanner.getRunningTrackCameraCapabilities?.();
+      if (caps?.torchFeature?.()?.isSupported?.()) {
+        return true;
+      }
+    } catch {
+      // fallback to track capabilities
+    }
+    try {
+      const track = getActiveVideoTrack();
+      const trackCaps = track?.getCapabilities?.();
+      return Boolean(trackCaps && 'torch' in trackCaps && trackCaps.torch);
+    } catch {
+      return false;
+    }
+  };
+
+  const startCamera = async (targetFacing = facingMode) => {
     setCameraError('');
+    setFlashNotice('');
     try {
       await stopCamera();
       const scanner = new Html5Qrcode('qr-reader');
       html5QrRef.current = scanner;
-      await scanner.start(
-        { facingMode: 'environment' },
-        {
-          fps: 10,
-          qrbox: { width: 240, height: 240 },
-          aspectRatio: 1.33,
-        },
-        (decodedText) => {
-          handleCodeDetected(decodedText, 'KAMERA_QR');
-        },
-        () => {
-          // ignore per-frame scan miss
+
+      const qrConfig = {
+        fps: 10,
+        qrbox: { width: 240, height: 240 },
+        aspectRatio: 1.33,
+      };
+
+      try {
+        await scanner.start(
+          { facingMode: targetFacing },
+          qrConfig,
+          (decodedText) => {
+            handleCodeDetected(decodedText, 'KAMERA_QR');
+          },
+          () => {}
+        );
+      } catch (facingErr) {
+        // Fallback jika perangkat hanya punya 1 kamera (misal webcam laptop)
+        const cameras = await Html5Qrcode.getCameras();
+        if (cameras && cameras.length > 0) {
+          const fallbackCam =
+            targetFacing === 'user'
+              ? cameras.find((c) => /front|user|depan/i.test(c.label)) || cameras[0]
+              : cameras.find((c) => /back|rear|environment|belakang/i.test(c.label)) ||
+                cameras[cameras.length - 1];
+          await scanner.start(
+            fallbackCam.id,
+            qrConfig,
+            (decodedText) => {
+              handleCodeDetected(decodedText, 'KAMERA_QR');
+            },
+            () => {}
+          );
+        } else {
+          throw facingErr;
         }
-      );
+      }
+
+      setFacingMode(targetFacing);
       setCameraActive(true);
+      setTorchOn(false);
+
+      // Cek dukungan flash setelah stream video aktif
+      setTimeout(() => {
+        setTorchSupported(detectTorchSupport(scanner));
+      }, 350);
     } catch (err) {
       setCameraError(
-        'Kamera tidak dapat diakses. Pastikan izin kamera aktif di browser atau gunakan mode Scanner USB / Simulasi.'
+        'Kamera tidak dapat diakses. Pastikan izin kamera aktif di browser (gunakan localhost/HTTPS) atau gunakan mode Scanner USB / Simulasi.'
       );
       console.error(err);
+    }
+  };
+
+  const handleSwitchCamera = async () => {
+    const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(nextFacing);
+    if (cameraActive) {
+      await startCamera(nextFacing);
+    }
+  };
+
+  const handleToggleFlash = async () => {
+    setFlashNotice('');
+    if (!cameraActive || !html5QrRef.current) {
+      setFlashNotice('Nyalakan kamera terlebih dahulu untuk mengaktifkan flash.');
+      return;
+    }
+
+    const nextTorch = !torchOn;
+    let applied = false;
+
+    try {
+      const caps = html5QrRef.current.getRunningTrackCameraCapabilities?.();
+      const torchFeature = caps?.torchFeature?.();
+      if (torchFeature?.isSupported?.()) {
+        await torchFeature.apply(nextTorch);
+        applied = true;
+      }
+    } catch {
+      // try direct track constraints
+    }
+
+    if (!applied) {
+      try {
+        const track = getActiveVideoTrack();
+        if (track && typeof track.applyConstraints === 'function') {
+          await track.applyConstraints({ advanced: [{ torch: nextTorch }] });
+          applied = true;
+        }
+      } catch {
+        // hardware torch not supported on this lens/device
+      }
+    }
+
+    if (applied) {
+      setTorchOn(nextTorch);
+      setTorchSupported(true);
+    } else {
+      // Fallback otomatis ke Cahaya Layar untuk ruangan gelap
+      setScreenLightOn((prev) => !prev);
+      setFlashNotice(
+        facingMode === 'user'
+          ? 'Kamera depan tidak memiliki LED flash hardware — Mode Cahaya Layar diaktifkan untuk membantu di ruangan gelap (atau pindah ke Kamera Belakang).'
+          : 'Browser/perangkat ini tidak mendukung kontrol LED flash langsung — Mode Cahaya Layar diaktifkan untuk membantu di ruangan gelap.'
+      );
     }
   };
 
@@ -423,18 +549,110 @@ export default function ScanBarang() {
                 </form>
               ) : (
                 <div className="space-y-4">
-                  <div className="relative rounded-2xl bg-slate-950 overflow-hidden min-h-[260px] flex items-center justify-center">
-                    <div id="qr-reader" className="w-full" />
+                  {/* Pilihan Kamera Depan / Belakang */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2">
+                    <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => (cameraActive ? startCamera('environment') : setFacingMode('environment'))}
+                        className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
+                          facingMode === 'environment'
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Kamera Belakang
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => (cameraActive ? startCamera('user') : setFacingMode('user'))}
+                        className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
+                          facingMode === 'user'
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Kamera Depan
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setScreenLightOn((v) => !v)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+                          screenLightOn
+                            ? 'bg-amber-100 border-amber-300 text-amber-900'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                        }`}
+                        title="Cahaya layar terang untuk ruangan gelap"
+                      >
+                        <Sun className="w-3.5 h-3.5" />
+                        Cahaya Layar
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Camera Viewfinder with Optional Dark-Room Screen Ring Light */}
+                  <div
+                    className={`relative rounded-2xl overflow-hidden min-h-[270px] flex items-center justify-center transition-all ${
+                      screenLightOn
+                        ? 'bg-white p-4 ring-8 ring-amber-200/90 shadow-2xl shadow-amber-200/60'
+                        : 'bg-slate-950'
+                    }`}
+                  >
+                    <div id="qr-reader" className="w-full rounded-xl overflow-hidden" />
+
+                    {/* Quick Overlay Controls on Live Camera */}
+                    {cameraActive && (
+                      <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleSwitchCamera}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-900 text-white text-xs font-bold backdrop-blur-xs border border-white/15 shadow-lg transition"
+                          title="Ganti Kamera Depan / Belakang"
+                        >
+                          <SwitchCamera className="w-4 h-4 text-sky-300" />
+                          {facingMode === 'environment' ? 'Belakang' : 'Depan'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleToggleFlash}
+                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold backdrop-blur-xs border shadow-lg transition ${
+                            torchOn
+                              ? 'bg-amber-400 text-slate-950 border-amber-300'
+                              : 'bg-slate-900/80 hover:bg-slate-900 text-white border-white/15'
+                          }`}
+                          title="Nyalakan / Matikan Lampu Flash (Senter)"
+                        >
+                          {torchOn ? (
+                            <Flashlight className="w-4 h-4" />
+                          ) : (
+                            <FlashlightOff className="w-4 h-4 text-amber-300" />
+                          )}
+                          {torchOn ? 'Flash ON' : 'Flash'}
+                        </button>
+                      </div>
+                    )}
+
                     {!cameraActive && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-300">
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-300 bg-slate-950">
                         <Camera className="w-10 h-10 text-amber-400 mb-3" />
-                        <p className="font-semibold text-sm text-white">Kamera Siap Memindai QR & Barcode</p>
+                        <p className="font-semibold text-sm text-white">
+                          Kamera {facingMode === 'environment' ? 'Belakang' : 'Depan'} Siap Memindai QR & Barcode
+                        </p>
                         <p className="text-xs text-slate-400 mt-1 max-w-xs">
-                          Klik tombol di bawah untuk menyalakan kamera dan arahkan ke label QR/Barcode barang.
+                          Mendukung perpindahan kamera depan/belakang serta lampu Flash (Senter) untuk ruangan gelap.
                         </p>
                       </div>
                     )}
                   </div>
+
+                  {flashNotice && (
+                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
+                      {flashNotice}
+                    </p>
+                  )}
 
                   {cameraError && (
                     <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
@@ -442,25 +660,51 @@ export default function ScanBarang() {
                     </p>
                   )}
 
-                  <div className="flex justify-center">
+                  <div className="flex flex-wrap items-center justify-center gap-2">
                     {!cameraActive ? (
                       <button
                         type="button"
-                        onClick={startCamera}
+                        onClick={() => startCamera(facingMode)}
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-sm font-bold hover:bg-amber-400 transition"
                       >
                         <Camera className="w-4 h-4" />
-                        Aktifkan Kamera Scanner
+                        Aktifkan Kamera ({facingMode === 'environment' ? 'Belakang' : 'Depan'})
                       </button>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={stopCamera}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 transition"
-                      >
-                        <CameraOff className="w-4 h-4" />
-                        Matikan Kamera
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleSwitchCamera}
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition"
+                        >
+                          <SwitchCamera className="w-4 h-4 text-teal-600" />
+                          Ganti ke {facingMode === 'environment' ? 'Kamera Depan' : 'Kamera Belakang'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleToggleFlash}
+                          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition ${
+                            torchOn
+                              ? 'bg-amber-400 text-slate-950 hover:bg-amber-300 shadow-xs'
+                              : 'bg-slate-900 text-white hover:bg-slate-800'
+                          }`}
+                        >
+                          {torchOn ? <Flashlight className="w-4 h-4" /> : <FlashlightOff className="w-4 h-4 text-amber-400" />}
+                          {torchOn
+                            ? 'Matikan Flash'
+                            : torchSupported
+                            ? 'Nyalakan Flash'
+                            : 'Flash / Cahaya Gelap'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={stopCamera}
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 transition"
+                        >
+                          <CameraOff className="w-4 h-4" />
+                          Matikan
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>

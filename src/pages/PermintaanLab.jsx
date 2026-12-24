@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { api, formatDateTime } from '../api';
 import { useSync } from '../context/SyncContext';
+import { useAuth } from '../context/AuthContext';
 
 const STATUS_STYLES = {
   Menunggu: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20',
@@ -25,6 +26,7 @@ const STATUS_STYLES = {
 export default function PermintaanLab() {
   const navigate = useNavigate();
   const { dataVersion } = useSync();
+  const { isAdmin } = useAuth();
   const [searchParams] = useSearchParams();
   const preselectedAssetId = searchParams.get('asset_id') || '';
 
@@ -155,13 +157,15 @@ export default function PermintaanLab() {
             Setiap lab dapat mengajukan permintaan barang ke Ruang Aset, memantau persetujuan, lalu mengambil via Scan Barcode/QR.
           </p>
         </div>
-        <button
-          onClick={() => setShowLabModal(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition"
-        >
-          <Plus className="w-4 h-4" />
-          Daftarkan Lab Baru
-        </button>
+        {isAdmin && (
+          <button
+            onClick={() => setShowLabModal(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition"
+          >
+            <Plus className="w-4 h-4" />
+            Daftarkan Lab Baru
+          </button>
+        )}
       </div>
 
       {/* Toast */}
@@ -430,7 +434,7 @@ export default function PermintaanLab() {
 
                     {/* Action Buttons */}
                     <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
-                      {reqItem.status === 'Menunggu' && (
+                      {reqItem.status === 'Menunggu' && isAdmin && (
                         <>
                           <button
                             onClick={() => handleStatusChange(reqItem, 'Ditolak')}
@@ -447,6 +451,12 @@ export default function PermintaanLab() {
                             Setujui Permintaan
                           </button>
                         </>
+                      )}
+
+                      {reqItem.status === 'Menunggu' && !isAdmin && (
+                        <span className="text-xs text-slate-400 italic">
+                          Menunggu persetujuan Admin / Host Ruang Aset
+                        </span>
                       )}
 
                       {reqItem.status === 'Disetujui' && remaining > 0 && (

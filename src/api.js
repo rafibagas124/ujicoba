@@ -1,17 +1,45 @@
 const BASE_URL = '/api';
+const TOKEN_KEY = 'ruangaset_admin_token';
+const CLIENT_ID_KEY = 'ruangaset_client_id';
+
+export function getClientId() {
+  let id = localStorage.getItem(CLIENT_ID_KEY);
+  if (!id) {
+    id = `cli-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(CLIENT_ID_KEY, id);
+  }
+  return id;
+}
+
+export function getAuthToken() {
+  return localStorage.getItem(TOKEN_KEY) || '';
+}
+
+export function setAuthToken(token) {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
 
 async function request(path, options = {}) {
+  const token = getAuthToken();
+  const headers = {
+    'Content-Type': 'application/json',
+    'X-Client-Id': getClientId(),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+
   const res = await fetch(`${BASE_URL}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
     ...options,
+    headers,
   });
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Terjadi kesalahan (${res.status})`);
+    const err = new Error(data.error || `Terjadi kesalahan (${res.status})`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
   }
   return data;
 }
@@ -72,6 +100,17 @@ export const api = {
   getSystemStatus: () => request('/system/status'),
   setMaintenanceMode: (payload) =>
     request('/system/maintenance', { method: 'POST', body: JSON.stringify(payload) }),
+
+  // Auth & Admin Users
+  getLockoutStatus: () => request('/auth/lockout-status'),
+  getAuthMe: () => request('/auth/me'),
+  loginAdmin: (payload) =>
+    request('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  logoutAdmin: () => request('/auth/logout', { method: 'POST' }),
+  getAdminUsers: () => request('/admin/users'),
+  createAdminUser: (payload) =>
+    request('/admin/users', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteAdminUser: (id) => request(`/admin/users/${id}`, { method: 'DELETE' }),
 };
 
 export const ASSET_CATEGORIES = [
