@@ -28,13 +28,13 @@ const PORTAL_THEMES = {
     badge: 'Gerbang Masuk Terpadu • RuangAset',
     title: 'Login RuangAset',
     subtitle:
-      'Owner dapat masuk langsung tanpa NIP. Untuk Admin & User, masukkan NIP dan Nama yang terdaftar.',
+      'Masukkan NIP & Nama Anda. Sistem akan otomatis mengarahkan ke tampilan sesuai peran Anda: Owner, Admin, atau User.',
     headerBg: 'bg-slate-950',
     iconBg: 'bg-teal-400 text-slate-950 shadow-teal-500/25',
     badgeClass: 'bg-teal-400/20 text-teal-300',
     buttonClass: 'bg-teal-600 hover:bg-teal-700 text-white',
-    placeholderNip: 'Masukkan NIP Admin / User',
-    placeholderName: 'Masukkan Nama Lengkap',
+    placeholderNip: 'Masukkan NIP Anda',
+    placeholderName: 'Masukkan Nama Lengkap Anda',
     Icon: Boxes,
   },
   owner: {
@@ -201,34 +201,25 @@ export default function PortalLoginCard({ portal = 'auto', onSuccess, showPublic
           <p className="text-xs text-slate-300 mt-3 leading-relaxed">{theme.subtitle}</p>
 
           {portal === 'auto' && (
-            <div className="mt-4 space-y-2.5">
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <a
-                  href="/owner"
-                  className="rounded-xl bg-amber-400/20 border border-amber-400/50 px-2 py-2.5 hover:bg-amber-400/30 transition shadow-sm"
-                >
-                  <Crown className="w-4 h-4 text-amber-300 mx-auto" />
-                  <span className="block text-xs font-extrabold text-amber-200 mt-1.5">Owner</span>
-                </a>
-                <a
-                  href="/admin"
-                  className="rounded-xl bg-teal-400/10 border border-teal-400/25 px-2 py-2.5 hover:bg-teal-400/20 transition"
-                >
-                  <ShieldCheck className="w-4 h-4 text-teal-300 mx-auto" />
-                  <span className="block text-xs font-bold text-teal-200 mt-1.5">Admin</span>
-                </a>
-                <div className="rounded-xl bg-sky-400/10 border border-sky-400/25 px-2 py-2.5">
-                  <UserCheck className="w-4 h-4 text-sky-300 mx-auto" />
-                  <span className="block text-xs font-bold text-sky-200 mt-1.5">User</span>
-                </div>
-              </div>
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
               <a
                 href="/owner"
-                className="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-extrabold flex items-center justify-center gap-2 transition shadow-md"
+                className="rounded-xl bg-amber-400/10 border border-amber-400/25 px-2 py-2.5 hover:bg-amber-400/20 transition"
               >
-                <Crown className="w-4 h-4" />
-                Masuk Langsung sebagai Owner (Tanpa NIP)
+                <Crown className="w-4 h-4 text-amber-300 mx-auto" />
+                <span className="block text-xs font-bold text-amber-200 mt-1.5">Owner</span>
               </a>
+              <a
+                href="/admin"
+                className="rounded-xl bg-teal-400/10 border border-teal-400/25 px-2 py-2.5 hover:bg-teal-400/20 transition"
+              >
+                <ShieldCheck className="w-4 h-4 text-teal-300 mx-auto" />
+                <span className="block text-xs font-bold text-teal-200 mt-1.5">Admin</span>
+              </a>
+              <div className="rounded-xl bg-sky-400/10 border border-sky-400/25 px-2 py-2.5">
+                <UserCheck className="w-4 h-4 text-sky-300 mx-auto" />
+                <span className="block text-xs font-bold text-sky-200 mt-1.5">User</span>
+              </div>
             </div>
           )}
         </div>

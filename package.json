@@ -14,7 +14,8 @@
     "build": "vite build",
     "start": "node server/index.js",
     "push": "node scripts/auto-push.js",
-    "auto-push": "node scripts/auto-push.js --watch"
+    "auto-push": "node scripts/auto-push.js --watch",
+    "set-owner": "node scripts/set-owner-secret.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

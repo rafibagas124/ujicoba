@@ -67,16 +67,6 @@ export function AuthProvider({ portal = detectPortal(), children }) {
     return res;
   };
 
-  const enterOwnerDirect = useCallback(async () => {
-    setRevokedNotice('');
-    const res = await api.enterOwnerDirect();
-    if (res.token && res.user) {
-      setAuthToken(res.token, 'owner');
-      setUser(res.user);
-    }
-    return res;
-  }, []);
-
   const logout = async () => {
     try {
       await api.logout();
@@ -101,7 +91,6 @@ export function AuthProvider({ portal = detectPortal(), children }) {
         revokedNotice,
         setRevokedNotice,
         login,
-        enterOwnerDirect,
         logout,
         checkSession,
       }}

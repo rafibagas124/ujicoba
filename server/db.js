@@ -128,7 +128,6 @@ export function initDatabase() {
     const insertUser = db.prepare(
       'INSERT INTO users (nip, name, role, department) VALUES (?, ?, ?, ?)'
     );
-    insertUser.run('199505052022031002', 'Rafi Bagas', 'owner', 'Pemilik Sistem');
     insertUser.run('199001012020011001', 'Admin Ruang Aset', 'admin', 'Ruang Aset');
     insertUser.run('200101012024011001', 'Budi Laboran', 'user', 'Lab Komputer & Jaringan');
   }

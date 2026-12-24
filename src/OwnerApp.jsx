@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
   Crown,
   Activity,
@@ -24,22 +24,20 @@ import {
 } from 'lucide-react';
 import { SyncProvider, useSync } from './context/SyncContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import PortalLoginCard from './components/PortalLoginCard';
 import {
   usePWAInstall,
   SidebarInstallCard,
   MobileInstallButton,
   InstallGuideModal,
 } from './components/InstallAppButton';
-import { api, setAuthToken, formatDateTime, getStockBadge } from './api';
+import { api, formatDateTime, getStockBadge } from './api';
 
 function OwnerDashboard() {
-  const { user, isOwner, loading, logout, enterOwnerDirect } = useAuth();
+  const { user, isOwner, loading, logout } = useAuth();
   const sync = useSync();
   const pwa = usePWAInstall();
 
-  const [enterError, setEnterError] = useState('');
-  const [retrying, setRetrying] = useState(false);
-  const autoTriedRef = useRef(false);
   const [activeTab, setActiveTab] = useState('live'); // 'live' | 'admins' | 'users' | 'inventory'
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dashboard, setDashboard] = useState(null);
@@ -134,51 +132,18 @@ function OwnerDashboard() {
     }
   };
 
-  const doEnterOwner = useCallback(async () => {
-    setEnterError('');
-    setRetrying(true);
-    try {
-      await enterOwnerDirect();
-    } catch (err) {
-      setEnterError(err.message || 'Gagal membuka Panel Owner. Cek koneksi lalu coba lagi.');
-    } finally {
-      setRetrying(false);
-    }
-  }, [enterOwnerDirect]);
-
-  // Masuk langsung sebagai Owner tanpa perlu NIP & password (instan, batas waktu maks 9 detik)
-  useEffect(() => {
-    if (loading || isOwner || autoTriedRef.current) return;
-    autoTriedRef.current = true;
-    doEnterOwner();
-  }, [loading, isOwner, doEnterOwner]);
-
-  if (loading || !isOwner) {
+  if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-stone-950 text-stone-200 p-6 gap-4 text-center">
-        <div className="h-14 w-14 rounded-2xl bg-amber-400 text-stone-950 flex items-center justify-center shadow-lg shadow-amber-500/20">
-          <Crown className={`w-8 h-8 stroke-[2.2] ${!enterError ? 'animate-pulse' : ''}`} />
-        </div>
-        <p className="text-sm font-bold max-w-sm">
-          {enterError ? enterError : 'Membuka Panel Owner...'}
-        </p>
-        {enterError && (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={doEnterOwner}
-              disabled={retrying}
-              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-extrabold disabled:opacity-50"
-            >
-              {retrying ? 'Mencoba...' : 'Coba Lagi'}
-            </button>
-            <a
-              href="/"
-              className="px-4 py-2 rounded-xl border border-stone-700 text-stone-300 text-xs font-bold hover:bg-stone-900"
-            >
-              Kembali ke Login
-            </a>
-          </div>
-        )}
+      <div className="min-h-screen flex items-center justify-center bg-stone-950 text-sm text-stone-300">
+        Memuat Portal Owner...
+      </div>
+    );
+  }
+
+  if (!isOwner) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-stone-950 via-stone-900 to-amber-950/80 flex items-center justify-center p-4">
+        <PortalLoginCard portal="owner" />
       </div>
     );
   }

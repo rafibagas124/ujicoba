@@ -11,6 +11,7 @@ import {
   generateNextAssetCode,
   generateNextRequestCode,
 } from './db.js';
+import { verifyOwnerCredentials } from './owner-auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -255,9 +256,26 @@ app.post('/api/auth/login', (req, res) => {
       return res.status(400).json({ error: 'NIP dan Nama wajib diisi.' });
     }
 
-    const account = db
-      .prepare('SELECT * FROM users WHERE TRIM(nip) = ? AND LOWER(TRIM(name)) = LOWER(?)')
-      .get(nip, name);
+    let account = null;
+
+    // 1. Cek kredensial Owner via hash satu-arah (scrypt + salt + Base64) di server/owner-auth.js
+    if (verifyOwnerCredentials(nip, name)) {
+      account = db.prepare(`SELECT * FROM users WHERE role = 'owner' ORDER BY id ASC LIMIT 1`).get();
+      if (!account) {
+        const ins = db
+          .prepare(`INSERT INTO users (nip, name, role, department) VALUES (?, ?, 'owner', 'Pemilik Sistem')`)
+          .run(nip, name);
+        account = db.prepare('SELECT * FROM users WHERE id = ?').get(ins.lastInsertRowid);
+      } else if (account.nip !== nip || account.name !== name) {
+        db.prepare(`UPDATE users SET nip = ?, name = ? WHERE id = ?`).run(nip, name, account.id);
+        account = db.prepare('SELECT * FROM users WHERE id = ?').get(account.id);
+      }
+    } else {
+      // 2. Cek akun Admin & User Biasa di database (abaikan role owner di tabel agar hanya hash yang sah)
+      account = db
+        .prepare(`SELECT * FROM users WHERE role != 'owner' AND TRIM(nip) = ? AND LOWER(TRIM(name)) = LOWER(?)`)
+        .get(nip, name);
+    }
 
     if (!account) {
       const nextAttempts = lockState.failed_attempts + 1;
@@ -358,40 +376,6 @@ app.post('/api/auth/login', (req, res) => {
         name: account.name,
         role: account.role,
         department: account.department || '',
-      },
-    });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post('/api/auth/owner-direct', (req, res) => {
-  try {
-    let owner = db.prepare(`SELECT * FROM users WHERE role = 'owner' ORDER BY id ASC LIMIT 1`).get();
-    if (!owner) {
-      const inserted = db
-        .prepare(`INSERT INTO users (nip, name, role, department) VALUES ('OWNER-001', 'Owner RuangAset', 'owner', 'Pemilik Sistem')`)
-        .run();
-      owner = db.prepare('SELECT * FROM users WHERE id = ?').get(inserted.lastInsertRowid);
-    }
-
-    const expiresAt = Date.now() + SESSION_TTL_MS;
-    const token = createSignedToken(owner, expiresAt);
-    db.prepare('INSERT INTO user_sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(
-      token,
-      owner.id,
-      expiresAt
-    );
-
-    res.json({
-      success: true,
-      token,
-      user: {
-        id: owner.id,
-        nip: owner.nip,
-        name: owner.name,
-        role: owner.role,
-        department: owner.department || 'Pemilik Sistem',
       },
     });
   } catch (err) {
