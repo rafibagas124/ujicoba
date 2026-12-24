@@ -105,7 +105,7 @@ function AdminShell() {
             </div>
             <div>
               <h1 className="font-extrabold text-base text-white tracking-tight">Panel Admin</h1>
-              <p className="text-[11px] text-teal-300 font-semibold">admin.html • Ruang Aset</p>
+              <p className="text-[11px] text-teal-300 font-semibold">Admin • Ruang Aset</p>
             </div>
           </div>
 
@@ -175,17 +175,17 @@ function AdminShell() {
               Portal Lainnya
             </p>
             <a
-              href="/index.html"
+              href="/"
               className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:bg-slate-900 hover:text-sky-300 transition"
             >
-              <span>Portal User Biasa (index.html)</span>
+              <span>Portal User</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
             <a
-              href="/owner.html"
+              href="/owner"
               className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:bg-slate-900 hover:text-amber-300 transition"
             >
-              <span>Portal Owner (owner.html)</span>
+              <span>Portal Owner</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>

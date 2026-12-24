@@ -38,7 +38,7 @@ const PORTAL_THEMES = {
     Icon: Boxes,
   },
   owner: {
-    badge: 'Portal Khusus Owner (owner.html)',
+    badge: 'Portal Khusus Owner',
     title: 'Login Owner',
     subtitle:
       'Masuk dengan NIP & Nama Owner untuk mengelola daftar Admin dan memantau seluruh data secara real-time.',
@@ -51,7 +51,7 @@ const PORTAL_THEMES = {
     Icon: Crown,
   },
   admin: {
-    badge: 'Portal Khusus Admin (admin.html)',
+    badge: 'Portal Khusus Admin',
     title: 'Login Admin Ruang Aset',
     subtitle:
       'Masuk dengan NIP & Nama Admin yang didaftarkan oleh Owner untuk mengelola User Biasa (rotasi pegawai), Ruang Aset, & Persetujuan Lab.',
@@ -64,7 +64,7 @@ const PORTAL_THEMES = {
     Icon: ShieldCheck,
   },
   user: {
-    badge: 'Portal User Biasa (index.html)',
+    badge: 'Portal User',
     title: 'Login User / Pegawai Lab',
     subtitle:
       'Masukkan NIP & Nama yang telah didaftarkan oleh Admin untuk mengajukan permintaan barang dan melakukan scan Barcode/QR.',
@@ -203,25 +203,22 @@ export default function PortalLoginCard({ portal = 'auto', onSuccess, showPublic
           {portal === 'auto' && (
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
               <a
-                href="/owner.html"
-                className="rounded-xl bg-amber-400/10 border border-amber-400/25 px-2 py-2 hover:bg-amber-400/20 transition"
+                href="/owner"
+                className="rounded-xl bg-amber-400/10 border border-amber-400/25 px-2 py-2.5 hover:bg-amber-400/20 transition"
               >
                 <Crown className="w-4 h-4 text-amber-300 mx-auto" />
-                <span className="block text-[11px] font-bold text-amber-200 mt-1">Owner</span>
-                <span className="block text-[9px] text-slate-400">owner.html</span>
+                <span className="block text-xs font-bold text-amber-200 mt-1.5">Owner</span>
               </a>
               <a
-                href="/admin.html"
-                className="rounded-xl bg-teal-400/10 border border-teal-400/25 px-2 py-2 hover:bg-teal-400/20 transition"
+                href="/admin"
+                className="rounded-xl bg-teal-400/10 border border-teal-400/25 px-2 py-2.5 hover:bg-teal-400/20 transition"
               >
                 <ShieldCheck className="w-4 h-4 text-teal-300 mx-auto" />
-                <span className="block text-[11px] font-bold text-teal-200 mt-1">Admin</span>
-                <span className="block text-[9px] text-slate-400">admin.html</span>
+                <span className="block text-xs font-bold text-teal-200 mt-1.5">Admin</span>
               </a>
-              <div className="rounded-xl bg-sky-400/10 border border-sky-400/25 px-2 py-2">
+              <div className="rounded-xl bg-sky-400/10 border border-sky-400/25 px-2 py-2.5">
                 <UserCheck className="w-4 h-4 text-sky-300 mx-auto" />
-                <span className="block text-[11px] font-bold text-sky-200 mt-1">User Biasa</span>
-                <span className="block text-[9px] text-slate-400">Scan & Minta</span>
+                <span className="block text-xs font-bold text-sky-200 mt-1.5">User</span>
               </div>
             </div>
           )}

@@ -166,7 +166,7 @@ function OwnerDashboard() {
             </div>
             <div>
               <h1 className="font-extrabold text-base text-white tracking-tight">Owner Console</h1>
-              <p className="text-[11px] text-amber-300/90 font-semibold">owner.html • Kendali Utama</p>
+              <p className="text-[11px] text-amber-300/90 font-semibold">Panel Owner • Kendali Utama</p>
             </div>
           </div>
 
@@ -229,17 +229,17 @@ function OwnerDashboard() {
               Portal Lainnya
             </p>
             <a
-              href="/admin.html"
+              href="/admin"
               className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-stone-400 hover:bg-stone-900 hover:text-teal-300 transition"
             >
-              <span>Buka Portal Admin (admin.html)</span>
+              <span>Buka Portal Admin</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
             <a
-              href="/index.html"
+              href="/"
               className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-stone-400 hover:bg-stone-900 hover:text-sky-300 transition"
             >
-              <span>Buka Portal User (index.html)</span>
+              <span>Buka Portal User</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -356,7 +356,7 @@ function OwnerDashboard() {
             <div>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 mb-2">
                 <Crown className="w-3.5 h-3.5" />
-                Portal Khusus Owner (owner.html)
+                Portal Khusus Owner
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
                 {TABS.find((t) => t.id === activeTab)?.label}
@@ -575,7 +575,7 @@ function OwnerDashboard() {
                   </div>
                   <div>
                     <h3 className="font-bold text-slate-900 text-sm">Tambah Admin Baru</h3>
-                    <p className="text-xs text-slate-600">Input NIP & Nama Admin untuk akses admin.html</p>
+                    <p className="text-xs text-slate-600">Input NIP & Nama Admin untuk akses Portal Admin</p>
                   </div>
                 </div>
                 <div className="p-5 space-y-4">
@@ -630,7 +630,7 @@ function OwnerDashboard() {
                   <div>
                     <h3 className="font-bold text-slate-900 text-sm">Daftar Admin Terdaftar</h3>
                     <p className="text-xs text-slate-500">
-                      Menghapus Admin akan langsung mencabut akses login di portal admin.html
+                      Menghapus Admin akan langsung mencabut akses login di Portal Admin
                     </p>
                   </div>
                   <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">

@@ -254,22 +254,22 @@ app.post('/api/auth/login', (req, res) => {
     // Validasi portal sesuai role akun (jika portal === 'auto', arahkan otomatis sesuai role!)
     if (portal === 'owner' && account.role !== 'owner') {
       return res.status(403).json({
-        error: `Akun ini terdaftar sebagai ${account.role.toUpperCase()}, bukan OWNER. Silakan masuk melalui portal ${
-          account.role === 'admin' ? '/admin.html' : '/index.html'
+        error: `Akun ini terdaftar sebagai ${account.role.toUpperCase()}, bukan OWNER. Silakan masuk melalui Portal ${
+          account.role === 'admin' ? 'Admin' : 'User'
         }.`,
       });
     }
     if (portal === 'admin' && account.role !== 'admin') {
       return res.status(403).json({
-        error: `Akun ini terdaftar sebagai ${account.role.toUpperCase()}, bukan ADMIN. Silakan masuk melalui portal ${
-          account.role === 'owner' ? '/owner.html' : '/index.html'
+        error: `Akun ini terdaftar sebagai ${account.role.toUpperCase()}, bukan ADMIN. Silakan masuk melalui Portal ${
+          account.role === 'owner' ? 'Owner' : 'User'
         }.`,
       });
     }
     if (portal === 'user' && account.role !== 'user') {
       return res.status(403).json({
-        error: `Akun ini terdaftar sebagai ${account.role.toUpperCase()}. Silakan masuk melalui portal khusus ${
-          account.role === 'owner' ? '/owner.html' : '/admin.html'
+        error: `Akun ini terdaftar sebagai ${account.role.toUpperCase()}. Silakan masuk melalui Portal ${
+          account.role === 'owner' ? 'Owner' : 'Admin'
         }.`,
       });
     }
