@@ -308,6 +308,40 @@ app.post('/api/auth/login', (req, res) => {
   }
 });
 
+app.post('/api/auth/owner-direct', (req, res) => {
+  try {
+    let owner = db.prepare(`SELECT * FROM users WHERE role = 'owner' ORDER BY id ASC LIMIT 1`).get();
+    if (!owner) {
+      const inserted = db
+        .prepare(`INSERT INTO users (nip, name, role, department) VALUES ('OWNER-001', 'Owner RuangAset', 'owner', 'Pemilik Sistem')`)
+        .run();
+      owner = db.prepare('SELECT * FROM users WHERE id = ?').get(inserted.lastInsertRowid);
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = Date.now() + SESSION_TTL_MS;
+    db.prepare('INSERT INTO user_sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(
+      token,
+      owner.id,
+      expiresAt
+    );
+
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: owner.id,
+        nip: owner.nip,
+        name: owner.name,
+        role: owner.role,
+        department: owner.department || 'Pemilik Sistem',
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/auth/logout', (req, res) => {
   const user = getUserFromRequest(req);
   if (user) {

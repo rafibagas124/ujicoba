@@ -121,6 +121,7 @@ export const api = {
   // Auth
   getLockoutStatus: () => request('/auth/lockout-status'),
   getAuthMe: () => request('/auth/me'),
+  enterOwnerDirect: () => request('/auth/owner-direct', { method: 'POST' }),
   login: (payload) =>
     request('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
   logout: () => request('/auth/logout', { method: 'POST' }),

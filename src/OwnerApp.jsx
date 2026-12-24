@@ -24,20 +24,21 @@ import {
 } from 'lucide-react';
 import { SyncProvider, useSync } from './context/SyncContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import PortalLoginCard from './components/PortalLoginCard';
 import {
   usePWAInstall,
   SidebarInstallCard,
   MobileInstallButton,
   InstallGuideModal,
 } from './components/InstallAppButton';
-import { api, formatDateTime, getStockBadge } from './api';
+import { api, setAuthToken, formatDateTime, getStockBadge } from './api';
 
 function OwnerDashboard() {
-  const { user, isOwner, loading, logout } = useAuth();
+  const { user, isOwner, loading, logout, checkSession } = useAuth();
   const sync = useSync();
   const pwa = usePWAInstall();
 
+  const [autoEntering, setAutoEntering] = useState(false);
+  const [enterError, setEnterError] = useState('');
   const [activeTab, setActiveTab] = useState('live'); // 'live' | 'admins' | 'users' | 'inventory'
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dashboard, setDashboard] = useState(null);
@@ -132,18 +133,49 @@ function OwnerDashboard() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-stone-100 text-sm text-slate-500">
-        Memuat Portal Owner...
-      </div>
-    );
-  }
+  // Masuk langsung sebagai Owner tanpa perlu NIP & password
+  useEffect(() => {
+    if (loading || isOwner || autoEntering) return;
+    let cancelled = false;
+    setAutoEntering(true);
+    setEnterError('');
+    api
+      .enterOwnerDirect()
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res?.token) {
+          setAuthToken(res.token, 'owner');
+          await checkSession();
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setEnterError(err.message || 'Gagal membuka Panel Owner');
+      })
+      .finally(() => {
+        if (!cancelled) setAutoEntering(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, isOwner, autoEntering, checkSession]);
 
-  if (!isOwner) {
+  if (loading || !isOwner) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-stone-950 via-stone-900 to-amber-950/80 flex items-center justify-center p-4">
-        <PortalLoginCard portal="owner" />
+      <div className="min-h-screen flex flex-col items-center justify-center bg-stone-950 text-stone-200 p-6 gap-4">
+        <div className="h-14 w-14 rounded-2xl bg-amber-400 text-stone-950 flex items-center justify-center shadow-lg shadow-amber-500/20">
+          <Crown className="w-8 h-8 stroke-[2.2]" />
+        </div>
+        <p className="text-sm font-bold">
+          {enterError ? enterError : 'Membuka Panel Owner...'}
+        </p>
+        {enterError && (
+          <button
+            onClick={() => window.location.reload()}
+            className="px-4 py-2 rounded-xl bg-amber-400 text-stone-950 text-xs font-extrabold"
+          >
+            Coba Lagi
+          </button>
+        )}
       </div>
     );
   }
