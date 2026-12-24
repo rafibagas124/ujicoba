@@ -11,11 +11,26 @@ export function SyncProvider({ children }) {
   const [lastSyncedAt, setLastSyncedAt] = useState(() => new Date());
   const [syncNotice, setSyncNotice] = useState(null);
   const [updatingApp, setUpdatingApp] = useState(false);
+  const [isInstalledApp, setIsInstalledApp] = useState(false);
 
   const initialVersionRef = useRef(null);
   const lastServerRevisionRef = useRef(null);
   const wasOfflineOrMaintRef = useRef(false);
   const noticeTimerRef = useRef(null);
+  const broadcastRef = useRef(null);
+
+  useEffect(() => {
+    const checkStandalone = () => {
+      const standalone =
+        window.matchMedia?.('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true;
+      setIsInstalledApp(Boolean(standalone));
+    };
+    checkStandalone();
+    const mq = window.matchMedia?.('(display-mode: standalone)');
+    mq?.addEventListener?.('change', checkStandalone);
+    return () => mq?.removeEventListener?.('change', checkStandalone);
+  }, []);
 
   const showNotice = useCallback((text, tone = 'success') => {
     setSyncNotice({ text, tone });
@@ -24,11 +39,18 @@ export function SyncProvider({ children }) {
   }, []);
 
   const triggerDataSync = useCallback(
-    (noticeText = null) => {
+    (noticeText = null, shouldBroadcast = false) => {
       setDataVersion((v) => v + 1);
       setLastSyncedAt(new Date());
       if (noticeText) {
         showNotice(noticeText, 'success');
+      }
+      if (shouldBroadcast && broadcastRef.current) {
+        try {
+          broadcastRef.current.postMessage({ type: 'DATA_SYNC' });
+        } catch {
+          // ignore
+        }
       }
     },
     [showNotice]
@@ -43,11 +65,14 @@ export function SyncProvider({ children }) {
       }
       if (initialVersionRef.current !== serverVersion) {
         setUpdatingApp(true);
-        showNotice('Update aplikasi terbaru selesai! Memuat ulang otomatis...', 'info');
+        showNotice('Update versi terbaru tersedia! Memperbarui aplikasi secara otomatis...', 'info');
         try {
           if ('serviceWorker' in navigator) {
             const reg = await navigator.serviceWorker.getRegistration();
             await reg?.update();
+            if (reg?.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
           }
           if ('caches' in window) {
             const keys = await caches.keys();
@@ -85,9 +110,9 @@ export function SyncProvider({ children }) {
 
       if (wasOfflineOrMaintRef.current && !isMaint) {
         wasOfflineOrMaintRef.current = false;
-        triggerDataSync('Sistem kembali normal — seluruh data telah diperbarui otomatis!');
+        triggerDataSync('Sistem kembali normal — seluruh data telah diperbarui otomatis!', true);
       } else if (revChanged && !isMaint) {
-        triggerDataSync();
+        triggerDataSync(null, true);
       }
 
       if (isMaint) {
@@ -103,8 +128,28 @@ export function SyncProvider({ children }) {
     let pollInterval = null;
     let disposed = false;
 
-    const pollStatusOnce = async () => {
+    // Sinkron instan antar jendela PWA / tab di perangkat yang sama
+    if ('BroadcastChannel' in window) {
+      try {
+        const ch = new BroadcastChannel('ruangaset_realtime_sync');
+        broadcastRef.current = ch;
+        ch.onmessage = (ev) => {
+          if (ev.data?.type === 'DATA_SYNC') {
+            setDataVersion((v) => v + 1);
+            setLastSyncedAt(new Date());
+          }
+        };
+      } catch {
+        broadcastRef.current = null;
+      }
+    }
+
+    const pollStatusOnce = async ({ forceRefresh = false } = {}) => {
       if (disposed) return null;
+      // Hemat baterai HP saat aplikasi diminimize di background
+      if (!forceRefresh && document.visibilityState && document.visibilityState !== 'visible') {
+        return null;
+      }
       try {
         const status = await api.getSystemStatus();
         await applyServerStatus(status);
@@ -141,12 +186,12 @@ export function SyncProvider({ children }) {
             lastServerRevisionRef.current = payload.data_revision;
           }
           if (payload.reason === 'maintenance_finished') {
-            triggerDataSync('Maintenance selesai! Seluruh data telah diperbarui otomatis.');
+            triggerDataSync('Maintenance selesai! Seluruh data telah diperbarui otomatis.', true);
           } else {
-            triggerDataSync();
+            triggerDataSync(null, true);
           }
         } catch {
-          triggerDataSync();
+          triggerDataSync(null, true);
         }
       });
 
@@ -173,56 +218,73 @@ export function SyncProvider({ children }) {
           es.close();
           es = null;
         }
-        // Verifikasi via REST /api/system/status dulu agar tidak palsu menampilkan maintenance
-        const status = await pollStatusOnce();
+        const status = await pollStatusOnce({ forceRefresh: true });
         if (disposed) return;
         if (status?.online && status.sse_supported === false) {
-          // Server berjalan dalam mode serverless (mis. Vercel): beralih mulus ke polling tanpa banner error
           return;
         }
         clearTimeout(reconnectTimer);
-        reconnectTimer = setTimeout(connectSSE, 3500);
+        reconnectTimer = setTimeout(connectSSE, 3000);
       };
     };
 
-    // Inisialisasi: cek /api/system/status dulu untuk tahu apakah SSE aktif (lokal) atau serverless (Vercel)
     const initSync = async () => {
-      const status = await pollStatusOnce();
+      const status = await pollStatusOnce({ forceRefresh: true });
       if (disposed) return;
 
       if (status?.sse_supported) {
         connectSSE();
-        pollInterval = setInterval(pollStatusOnce, 45000);
+        pollInterval = setInterval(() => pollStatusOnce(), 30000);
       } else {
-        // Mode Vercel / Serverless (atau menunggu server pulih): polling ringan setiap 6 detik
-        pollInterval = setInterval(pollStatusOnce, 6000);
+        // Mode Vercel / Serverless: polling real-time setiap 4 detik saat aplikasi aktif di layar
+        pollInterval = setInterval(() => pollStatusOnce(), 4000);
       }
     };
 
     initSync();
 
-    const handleWakeup = async () => {
+    // Saat aplikasi terinstall (Mobile / Laptop) dibuka kembali dari background atau internet pulih:
+    // langsung cek status terbaru, segarkan data, dan periksa update PWA!
+    const handleAppResume = async () => {
       if (document.visibilityState && document.visibilityState !== 'visible') return;
-      await pollStatusOnce();
+      const status = await pollStatusOnce({ forceRefresh: true });
+      if (status?.online && !status.maintenance) {
+        triggerDataSync();
+      }
       if ('serviceWorker' in navigator) {
         const reg = await navigator.serviceWorker.getRegistration();
         reg?.update().catch(() => {});
       }
     };
 
-    window.addEventListener('online', handleWakeup);
-    document.addEventListener('visibilitychange', handleWakeup);
+    const handleSwUpdated = () => {
+      showNotice('Aplikasi diperbarui ke versi terbaru secara otomatis!', 'info');
+      triggerDataSync();
+    };
+
+    window.addEventListener('online', handleAppResume);
+    window.addEventListener('focus', handleAppResume);
+    window.addEventListener('pageshow', handleAppResume);
+    document.addEventListener('visibilitychange', handleAppResume);
+    window.addEventListener('ruangaset:sw_updated', handleSwUpdated);
 
     return () => {
       disposed = true;
       if (es) es.close();
+      if (broadcastRef.current) {
+        broadcastRef.current.close();
+        broadcastRef.current = null;
+      }
       clearTimeout(reconnectTimer);
       clearTimeout(noticeTimerRef.current);
       clearInterval(pollInterval);
-      window.removeEventListener('online', handleWakeup);
-      document.removeEventListener('visibilitychange', handleWakeup);
+      window.removeEventListener('online', handleAppResume);
+      window.removeEventListener('focus', handleAppResume);
+      window.removeEventListener('pageshow', handleAppResume);
+      document.removeEventListener('visibilitychange', handleAppResume);
+      window.removeEventListener('ruangaset:sw_updated', handleSwUpdated);
     };
-  }, [applyServerStatus, triggerDataSync]);
+  }, [applyServerStatus, showNotice, triggerDataSync]);
 
   const toggleMaintenance = async (nextState, customMessage) => {
     const res = await api.setMaintenanceMode({
@@ -245,6 +307,7 @@ export function SyncProvider({ children }) {
         lastSyncedAt,
         syncNotice,
         updatingApp,
+        isInstalledApp,
         triggerDataSync,
         toggleMaintenance,
       }}

@@ -42,8 +42,13 @@ async function request(path, options = {}) {
   };
 
   const res = await fetch(`${BASE_URL}${path}`, {
+    cache: 'no-store',
     ...options,
-    headers,
+    headers: {
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      Pragma: 'no-cache',
+      ...headers,
+    },
   });
 
   const data = await res.json().catch(() => ({}));
@@ -108,8 +113,8 @@ export const api = {
     return request(`/logs${qs ? `?${qs}` : ''}`);
   },
 
-  // System Status & Maintenance
-  getSystemStatus: () => request('/system/status'),
+  // System Status & Maintenance (dengan timestamp anti-cache untuk aplikasi terinstall Mobile & Laptop)
+  getSystemStatus: () => request(`/system/status?_t=${Date.now()}`),
   setMaintenanceMode: (payload) =>
     request('/system/maintenance', { method: 'POST', body: JSON.stringify(payload) }),
 

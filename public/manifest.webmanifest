@@ -46,17 +46,24 @@
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Permintaan Lab",
+      "name": "Permintaan Barang",
       "short_name": "Permintaan",
       "description": "Ajukan permintaan barang laboratorium ke Ruang Aset",
       "url": "/permintaan-lab",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Ruang Aset",
-      "short_name": "Ruang Aset",
-      "description": "Input dan kelola database barang Ruang Aset",
-      "url": "/ruang-aset",
+      "name": "Portal Admin",
+      "short_name": "Admin",
+      "description": "Buka panel khusus Admin Ruang Aset",
+      "url": "/admin.html",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Portal Owner",
+      "short_name": "Owner",
+      "description": "Buka panel khusus Owner & live monitoring",
+      "url": "/owner.html",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]

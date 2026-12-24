@@ -82,7 +82,7 @@ export default function Layout({ children }) {
           Icon: WifiOff,
         }
       : {
-          label: 'Auto-Sync Real-Time',
+          label: sync.isInstalledApp ? 'Aplikasi • Real-Time' : 'Auto-Sync Real-Time',
           dot: 'bg-emerald-400',
           text: 'text-emerald-300',
           bg: 'bg-slate-800/80 border-slate-700/70',

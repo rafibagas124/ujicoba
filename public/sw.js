@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ruangaset-pwa-v4';
+const CACHE_NAME = 'ruangaset-pwa-v5';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -14,7 +14,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) =>
+        Promise.all(
+          APP_SHELL.map((url) =>
+            fetch(url, { cache: 'no-store' })
+              .then((res) => (res.ok ? cache.put(url, res) : null))
+              .catch(() => null)
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -27,6 +35,13 @@ self.addEventListener('activate', (event) => {
         Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
+      .then(async () => {
+        // Beri tahu seluruh jendela aplikasi terinstall (Mobile & Laptop) bahwa versi baru aktif
+        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of clients) {
+          client.postMessage({ type: 'SW_UPDATED', cache: CACHE_NAME });
+        }
+      })
   );
 });
 
@@ -42,26 +57,33 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Never cache live API or SSE stream — always fetch fresh from server
+  // Jangan pernah cache request API atau SSE stream — selalu real-time langsung ke server!
   if (url.pathname.startsWith('/api/')) {
     return;
   }
 
-  // Navigation requests: network-first, fallback to cached app shell
-  if (request.mode === 'navigate') {
+  // Untuk halaman HTML (index, admin, owner) & manifest: selalu bypass HTTP cache (network-first no-store)
+  // agar aplikasi terinstall (PWA) langsung mendapat update terbaru saat ada deploy!
+  if (
+    request.mode === 'navigate' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname === '/manifest.webmanifest'
+  ) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-store' })
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, copy));
+          }
           return res;
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match('/')))
     );
     return;
   }
 
-  // Static assets: network-first with cache fallback
+  // Aset statis (JS/CSS/ikon): network-first dengan fallback cache untuk mode offline
   if (url.origin === self.location.origin) {
     event.respondWith(
       fetch(request)

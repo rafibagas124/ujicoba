@@ -2,12 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import AdminApp from './AdminApp';
+import { registerRealtimePWA } from './pwa-updater';
 
-if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
-}
+registerRealtimePWA();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

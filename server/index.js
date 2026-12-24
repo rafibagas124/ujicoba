@@ -1246,9 +1246,10 @@ if (fs.existsSync(distDir)) {
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('.webmanifest')) {
           res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         }
-        if (filePath.endsWith('sw.js')) {
-          res.setHeader('Cache-Control', 'no-cache');
+        if (filePath.endsWith('sw.js') || filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         }
       },
     })
