@@ -101,7 +101,7 @@ function getLockoutState(clientKey) {
   };
 }
 
-function getAdminFromRequest(req) {
+function getUserFromRequest(req) {
   const authHeader = String(req.headers.authorization || '');
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) return null;
@@ -109,16 +109,16 @@ function getAdminFromRequest(req) {
   const now = Date.now();
   const session = db
     .prepare(`
-      SELECT s.token, s.expires_at, u.id, u.nip, u.name, u.role
-      FROM admin_sessions s
-      JOIN admin_users u ON s.admin_id = u.id
+      SELECT s.token, s.expires_at, u.id, u.nip, u.name, u.role, u.department
+      FROM user_sessions s
+      JOIN users u ON s.user_id = u.id
       WHERE s.token = ?
     `)
     .get(token);
 
   if (!session) return null;
   if (session.expires_at < now) {
-    db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(token);
+    db.prepare('DELETE FROM user_sessions WHERE token = ?').run(token);
     return null;
   }
 
@@ -127,20 +127,32 @@ function getAdminFromRequest(req) {
     nip: session.nip,
     name: session.name,
     role: session.role,
+    department: session.department || '',
     token: session.token,
   };
 }
 
-function requireAdmin(req, res, next) {
-  const admin = getAdminFromRequest(req);
-  if (!admin) {
-    return res.status(401).json({
-      error: 'Akses ditolak. Fitur ini khusus Admin / Host. Silakan login menggunakan NIP dan Nama terdaftar.',
-    });
-  }
-  req.admin = admin;
-  next();
+function requireRoles(...allowedRoles) {
+  return (req, res, next) => {
+    const user = getUserFromRequest(req);
+    if (!user) {
+      return res.status(401).json({
+        error: 'Sesi login tidak ditemukan atau telah berakhir. Silakan masuk menggunakan NIP dan Nama terdaftar.',
+      });
+    }
+    if (!allowedRoles.includes(user.role)) {
+      return res.status(403).json({
+        error: `Akses ditolak. Fitur ini hanya untuk role: ${allowedRoles.join(' / ').toUpperCase()}.`,
+      });
+    }
+    req.user = user;
+    next();
+  };
 }
+
+const requireOwner = requireRoles('owner');
+const requireAdmin = requireRoles('admin', 'owner');
+const requireAuthenticated = requireRoles('user', 'admin', 'owner');
 
 app.get('/api/auth/lockout-status', (req, res) => {
   const clientKey = getClientKey(req);
@@ -149,13 +161,19 @@ app.get('/api/auth/lockout-status', (req, res) => {
 });
 
 app.get('/api/auth/me', (req, res) => {
-  const admin = getAdminFromRequest(req);
-  if (!admin) {
+  const user = getUserFromRequest(req);
+  if (!user) {
     return res.json({ authenticated: false, user: null });
   }
   res.json({
     authenticated: true,
-    user: { id: admin.id, nip: admin.nip, name: admin.name, role: admin.role },
+    user: {
+      id: user.id,
+      nip: user.nip,
+      name: user.name,
+      role: user.role,
+      department: user.department,
+    },
   });
 });
 
@@ -174,16 +192,17 @@ app.post('/api/auth/login', (req, res) => {
 
     const nip = String(req.body?.nip || '').trim();
     const name = String(req.body?.name || '').trim();
+    const portal = String(req.body?.portal || 'user').trim().toLowerCase(); // 'owner' | 'admin' | 'user'
 
     if (!nip || !name) {
       return res.status(400).json({ error: 'NIP dan Nama wajib diisi.' });
     }
 
-    const admin = db
-      .prepare('SELECT * FROM admin_users WHERE TRIM(nip) = ? AND LOWER(TRIM(name)) = LOWER(?)')
+    const account = db
+      .prepare('SELECT * FROM users WHERE TRIM(nip) = ? AND LOWER(TRIM(name)) = LOWER(?)')
       .get(nip, name);
 
-    if (!admin) {
+    if (!account) {
       const nextAttempts = lockState.failed_attempts + 1;
       const now = Date.now();
       let lockedUntil = 0;
@@ -232,13 +251,36 @@ app.post('/api/auth/login', (req, res) => {
       });
     }
 
+    // Validasi portal sesuai role akun
+    if (portal === 'owner' && account.role !== 'owner') {
+      return res.status(403).json({
+        error: `Akun ini terdaftar sebagai ${account.role.toUpperCase()}, bukan OWNER. Silakan masuk melalui portal ${
+          account.role === 'admin' ? '/admin.html' : '/index.html'
+        }.`,
+      });
+    }
+    if (portal === 'admin' && account.role !== 'admin') {
+      return res.status(403).json({
+        error: `Akun ini terdaftar sebagai ${account.role.toUpperCase()}, bukan ADMIN. Silakan masuk melalui portal ${
+          account.role === 'owner' ? '/owner.html' : '/index.html'
+        }.`,
+      });
+    }
+    if (portal === 'user' && account.role !== 'user') {
+      return res.status(403).json({
+        error: `Akun ini terdaftar sebagai ${account.role.toUpperCase()}. Silakan masuk melalui portal khusus ${
+          account.role === 'owner' ? '/owner.html' : '/admin.html'
+        }.`,
+      });
+    }
+
     // Login berhasil — reset lockout & buat token sesi
     db.prepare('DELETE FROM auth_lockouts WHERE client_key = ?').run(clientKey);
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = Date.now() + SESSION_TTL_MS;
-    db.prepare('INSERT INTO admin_sessions (token, admin_id, expires_at) VALUES (?, ?, ?)').run(
+    db.prepare('INSERT INTO user_sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(
       token,
-      admin.id,
+      account.id,
       expiresAt
     );
 
@@ -246,10 +288,11 @@ app.post('/api/auth/login', (req, res) => {
       success: true,
       token,
       user: {
-        id: admin.id,
-        nip: admin.nip,
-        name: admin.name,
-        role: admin.role,
+        id: account.id,
+        nip: account.nip,
+        name: account.name,
+        role: account.role,
+        department: account.department || '',
       },
     });
   } catch (err) {
@@ -258,17 +301,80 @@ app.post('/api/auth/login', (req, res) => {
 });
 
 app.post('/api/auth/logout', (req, res) => {
-  const admin = getAdminFromRequest(req);
-  if (admin) {
-    db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(admin.token);
+  const user = getUserFromRequest(req);
+  if (user) {
+    db.prepare('DELETE FROM user_sessions WHERE token = ?').run(user.token);
   }
   res.json({ success: true });
 });
 
-app.get('/api/admin/users', requireAdmin, (req, res) => {
+// ===================== OWNER: KELOLA ADMIN =====================
+app.get('/api/owner/admins', requireOwner, (req, res) => {
+  try {
+    const admins = db
+      .prepare(`
+        SELECT id, nip, name, role, department, created_at
+        FROM users
+        WHERE role = 'admin'
+        ORDER BY id DESC
+      `)
+      .all();
+    res.json(admins);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/owner/admins', requireOwner, (req, res) => {
+  try {
+    const nip = String(req.body?.nip || '').trim();
+    const name = String(req.body?.name || '').trim();
+    const department = String(req.body?.department || 'Ruang Aset').trim();
+    if (!nip || !name) {
+      return res.status(400).json({ error: 'NIP dan Nama Admin wajib diisi.' });
+    }
+    const result = db
+      .prepare(`INSERT INTO users (nip, name, role, department, created_by) VALUES (?, ?, 'admin', ?, ?)`)
+      .run(nip, name, department, req.user.id);
+    const created = db
+      .prepare('SELECT id, nip, name, role, department, created_at FROM users WHERE id = ?')
+      .get(result.lastInsertRowid);
+    broadcastEvent('data_changed', { scope: 'accounts', action: 'create_admin', id: created.id });
+    res.status(201).json(created);
+  } catch (err) {
+    if (err.message.includes('UNIQUE')) {
+      return res.status(409).json({ error: 'NIP tersebut sudah terdaftar di sistem.' });
+    }
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/owner/admins/:id', requireOwner, (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const target = db.prepare(`SELECT * FROM users WHERE id = ? AND role = 'admin'`).get(id);
+    if (!target) {
+      return res.status(404).json({ error: 'Akun Admin tidak ditemukan.' });
+    }
+    db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    broadcastEvent('account_revoked', { user_id: id, role: 'admin', nip: target.nip });
+    broadcastEvent('data_changed', { scope: 'accounts', action: 'delete_admin', id });
+    res.json({ deleted: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ===================== ADMIN: KELOLA USER BIASA (ROTASI PEGAWAI) =====================
+app.get('/api/admin/regular-users', requireAdmin, (req, res) => {
   try {
     const users = db
-      .prepare('SELECT id, nip, name, role, created_at FROM admin_users ORDER BY id ASC')
+      .prepare(`
+        SELECT id, nip, name, role, department, created_at
+        FROM users
+        WHERE role = 'user'
+        ORDER BY id DESC
+      `)
       .all();
     res.json(users);
   } catch (err) {
@@ -276,40 +382,40 @@ app.get('/api/admin/users', requireAdmin, (req, res) => {
   }
 });
 
-app.post('/api/admin/users', requireAdmin, (req, res) => {
+app.post('/api/admin/regular-users', requireAdmin, (req, res) => {
   try {
     const nip = String(req.body?.nip || '').trim();
     const name = String(req.body?.name || '').trim();
-    const role = req.body?.role === 'Host' ? 'Host' : 'Admin';
+    const department = String(req.body?.department || '').trim();
     if (!nip || !name) {
-      return res.status(400).json({ error: 'NIP dan Nama wajib diisi.' });
+      return res.status(400).json({ error: 'NIP manual dan Nama manual User Biasa wajib diisi.' });
     }
     const result = db
-      .prepare('INSERT INTO admin_users (nip, name, role) VALUES (?, ?, ?)')
-      .run(nip, name, role);
+      .prepare(`INSERT INTO users (nip, name, role, department, created_by) VALUES (?, ?, 'user', ?, ?)`)
+      .run(nip, name, department, req.user.id);
     const created = db
-      .prepare('SELECT id, nip, name, role, created_at FROM admin_users WHERE id = ?')
+      .prepare('SELECT id, nip, name, role, department, created_at FROM users WHERE id = ?')
       .get(result.lastInsertRowid);
+    broadcastEvent('data_changed', { scope: 'accounts', action: 'create_user', id: created.id });
     res.status(201).json(created);
   } catch (err) {
     if (err.message.includes('UNIQUE')) {
-      return res.status(409).json({ error: 'NIP tersebut sudah terdaftar sebagai Admin / Host.' });
+      return res.status(409).json({ error: 'NIP tersebut sudah terdaftar di sistem.' });
     }
     res.status(500).json({ error: err.message });
   }
 });
 
-app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/regular-users/:id', requireAdmin, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
-    if (id === req.admin.id) {
-      return res.status(400).json({ error: 'Tidak dapat menghapus akun yang sedang Anda gunakan.' });
+    const target = db.prepare(`SELECT * FROM users WHERE id = ? AND role = 'user'`).get(id);
+    if (!target) {
+      return res.status(404).json({ error: 'Akun User Biasa tidak ditemukan.' });
     }
-    const total = db.prepare('SELECT COUNT(*) AS count FROM admin_users').get().count;
-    if (total <= 1) {
-      return res.status(400).json({ error: 'Minimal harus ada 1 akun Admin / Host aktif.' });
-    }
-    db.prepare('DELETE FROM admin_users WHERE id = ?').run(id);
+    db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    broadcastEvent('account_revoked', { user_id: id, role: 'user', nip: target.nip });
+    broadcastEvent('data_changed', { scope: 'accounts', action: 'delete_user', id });
     res.json({ deleted: true, id });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -483,6 +589,16 @@ app.get('/api/dashboard', (req, res) => {
       `)
       .all();
 
+    const accountSummary = db
+      .prepare(`
+        SELECT
+          SUM(CASE WHEN role = 'owner' THEN 1 ELSE 0 END) AS owners,
+          SUM(CASE WHEN role = 'admin' THEN 1 ELSE 0 END) AS admins,
+          SUM(CASE WHEN role = 'user' THEN 1 ELSE 0 END) AS users
+        FROM users
+      `)
+      .get();
+
     res.json({
       assets: {
         total_assets: summary.total_assets || 0,
@@ -500,6 +616,12 @@ app.get('/api/dashboard', (req, res) => {
         count: scanToday.count || 0,
         units_out: scanToday.units_out || 0,
       },
+      accounts: {
+        owners: accountSummary.owners || 0,
+        admins: accountSummary.admins || 0,
+        users: accountSummary.users || 0,
+      },
+      connected_clients: sseClients.size,
       categories,
     });
   } catch (err) {
@@ -805,7 +927,7 @@ app.get('/api/requests', (req, res) => {
   }
 });
 
-app.post('/api/requests', (req, res) => {
+app.post('/api/requests', requireAuthenticated, (req, res) => {
   try {
     const {
       lab_id,
@@ -904,7 +1026,7 @@ app.patch('/api/requests/:id/status', requireAdmin, (req, res) => {
 });
 
 // ===================== SCAN BARCODE / QR DEDUCTION =====================
-app.post('/api/scan/deduct', (req, res) => {
+app.post('/api/scan/deduct', requireAuthenticated, (req, res) => {
   try {
     const {
       code,
@@ -1105,6 +1227,18 @@ if (fs.existsSync(distDir)) {
       },
     })
   );
+  app.get('/owner', (req, res) => {
+    res.sendFile(path.join(distDir, 'owner.html'));
+  });
+  app.get('/owner/{*splat}', (req, res) => {
+    res.sendFile(path.join(distDir, 'owner.html'));
+  });
+  app.get('/admin', (req, res) => {
+    res.sendFile(path.join(distDir, 'admin.html'));
+  });
+  app.get('/admin/{*splat}', (req, res) => {
+    res.sendFile(path.join(distDir, 'admin.html'));
+  });
   app.get('/{*splat}', (req, res) => {
     if (!req.path.startsWith('/api')) {
       res.sendFile(path.join(distDir, 'index.html'));

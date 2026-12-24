@@ -81,20 +81,23 @@ export function initDatabase() {
       updated_at TEXT DEFAULT (datetime('now', 'localtime'))
     );
 
-    CREATE TABLE IF NOT EXISTS admin_users (
+    CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nip TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
-      role TEXT NOT NULL DEFAULT 'Admin',
-      created_at TEXT DEFAULT (datetime('now', 'localtime'))
+      role TEXT NOT NULL CHECK(role IN ('owner', 'admin', 'user')),
+      department TEXT DEFAULT '',
+      created_by INTEGER,
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
     );
 
-    CREATE TABLE IF NOT EXISTS admin_sessions (
+    CREATE TABLE IF NOT EXISTS user_sessions (
       token TEXT PRIMARY KEY,
-      admin_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
       expires_at INTEGER NOT NULL,
       created_at TEXT DEFAULT (datetime('now', 'localtime')),
-      FOREIGN KEY (admin_id) REFERENCES admin_users(id) ON DELETE CASCADE
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS auth_lockouts (
@@ -112,13 +115,14 @@ export function initDatabase() {
     `INSERT OR IGNORE INTO system_settings (key, value) VALUES ('maintenance_message', 'Sistem sedang dalam pemeliharaan rutin. Data akan diperbarui otomatis setelah selesai.')`
   ).run();
 
-  const adminCount = db.prepare('SELECT COUNT(*) AS count FROM admin_users').get().count;
-  if (adminCount === 0) {
-    const insertAdmin = db.prepare(
-      'INSERT INTO admin_users (nip, name, role) VALUES (?, ?, ?)'
+  const userCount = db.prepare('SELECT COUNT(*) AS count FROM users').get().count;
+  if (userCount === 0) {
+    const insertUser = db.prepare(
+      'INSERT INTO users (nip, name, role, department) VALUES (?, ?, ?, ?)'
     );
-    insertAdmin.run('199001012020011001', 'Admin Host', 'Host');
-    insertAdmin.run('199505052022031002', 'Rafi Bagas', 'Host');
+    insertUser.run('199505052022031002', 'Rafi Bagas', 'owner', 'Pemilik Sistem');
+    insertUser.run('199001012020011001', 'Admin Ruang Aset', 'admin', 'Ruang Aset');
+    insertUser.run('200101012024011001', 'Budi Laboran', 'user', 'Lab Komputer & Jaringan');
   }
 
   const labCount = db.prepare('SELECT COUNT(*) AS count FROM labs').get().count;

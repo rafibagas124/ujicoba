@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { api, formatDateTime, getStockBadge } from '../api';
 import { useSync } from '../context/SyncContext';
+import { useAuth } from '../context/AuthContext';
 
 function playBeep(success = true) {
   try {
@@ -46,6 +47,7 @@ function playBeep(success = true) {
 export default function ScanBarang() {
   const [searchParams] = useSearchParams();
   const { dataVersion } = useSync();
+  const { user } = useAuth();
   const initialRequestId = searchParams.get('request_id') || '';
 
   const [mode, setMode] = useState('usb'); // 'usb' | 'camera'
@@ -57,8 +59,14 @@ export default function ScanBarang() {
   const [deductQty, setDeductQty] = useState(1);
   const [selectedLabId, setSelectedLabId] = useState('');
   const [selectedRequestId, setSelectedRequestId] = useState(initialRequestId);
-  const [actor, setActor] = useState('Petugas Ruang Aset');
+  const [actor, setActor] = useState(user ? `${user.name} (${user.nip})` : 'Petugas Ruang Aset');
   const [note, setNote] = useState('');
+
+  useEffect(() => {
+    if (user?.name) {
+      setActor(`${user.name} (${user.nip})`);
+    }
+  }, [user]);
 
   const [assets, setAssets] = useState([]);
   const [labs, setLabs] = useState([]);

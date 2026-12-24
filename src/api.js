@@ -1,6 +1,17 @@
 const BASE_URL = '/api';
-const TOKEN_KEY = 'ruangaset_admin_token';
 const CLIENT_ID_KEY = 'ruangaset_client_id';
+
+export function detectPortal() {
+  if (typeof window === 'undefined') return 'user';
+  const p = window.location.pathname.toLowerCase();
+  if (p.startsWith('/owner')) return 'owner';
+  if (p.startsWith('/admin')) return 'admin';
+  return 'user';
+}
+
+function getTokenStorageKey(portal = detectPortal()) {
+  return `ruangaset_token_${portal}`;
+}
 
 export function getClientId() {
   let id = localStorage.getItem(CLIENT_ID_KEY);
@@ -11,13 +22,14 @@ export function getClientId() {
   return id;
 }
 
-export function getAuthToken() {
-  return localStorage.getItem(TOKEN_KEY) || '';
+export function getAuthToken(portal = detectPortal()) {
+  return localStorage.getItem(getTokenStorageKey(portal)) || '';
 }
 
-export function setAuthToken(token) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+export function setAuthToken(token, portal = detectPortal()) {
+  const key = getTokenStorageKey(portal);
+  if (token) localStorage.setItem(key, token);
+  else localStorage.removeItem(key);
 }
 
 async function request(path, options = {}) {
@@ -101,16 +113,24 @@ export const api = {
   setMaintenanceMode: (payload) =>
     request('/system/maintenance', { method: 'POST', body: JSON.stringify(payload) }),
 
-  // Auth & Admin Users
+  // Auth
   getLockoutStatus: () => request('/auth/lockout-status'),
   getAuthMe: () => request('/auth/me'),
-  loginAdmin: (payload) =>
+  login: (payload) =>
     request('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
-  logoutAdmin: () => request('/auth/logout', { method: 'POST' }),
-  getAdminUsers: () => request('/admin/users'),
-  createAdminUser: (payload) =>
-    request('/admin/users', { method: 'POST', body: JSON.stringify(payload) }),
-  deleteAdminUser: (id) => request(`/admin/users/${id}`, { method: 'DELETE' }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+
+  // Owner: Manage Admins
+  getAdmins: () => request('/owner/admins'),
+  createAdmin: (payload) =>
+    request('/owner/admins', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteAdmin: (id) => request(`/owner/admins/${id}`, { method: 'DELETE' }),
+
+  // Admin: Manage Regular Users (Rotasi Pegawai)
+  getRegularUsers: () => request('/admin/regular-users'),
+  createRegularUser: (payload) =>
+    request('/admin/regular-users', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteRegularUser: (id) => request(`/admin/regular-users/${id}`, { method: 'DELETE' }),
 };
 
 export const ASSET_CATEGORIES = [

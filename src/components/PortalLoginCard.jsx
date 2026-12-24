@@ -1,0 +1,304 @@
+import { useEffect, useState, useCallback } from 'react';
+import {
+  Crown,
+  ShieldCheck,
+  UserCheck,
+  Lock,
+  AlertTriangle,
+  Clock,
+  KeyRound,
+  CheckCircle2,
+} from 'lucide-react';
+import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
+
+function formatCountdown(totalSeconds) {
+  const safe = Math.max(0, totalSeconds);
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+const PORTAL_THEMES = {
+  owner: {
+    badge: 'Portal Khusus Owner (owner.html)',
+    title: 'Login Owner',
+    subtitle:
+      'Masuk dengan NIP & Nama Owner untuk mengelola daftar Admin dan memantau seluruh data secara real-time.',
+    headerBg: 'bg-stone-950',
+    iconBg: 'bg-amber-400 text-stone-950 shadow-amber-500/25',
+    badgeClass: 'bg-amber-400/20 text-amber-300',
+    buttonClass: 'bg-amber-500 hover:bg-amber-400 text-stone-950',
+    placeholderNip: 'Contoh: 199505052022031002',
+    placeholderName: 'Contoh: Rafi Bagas',
+    Icon: Crown,
+  },
+  admin: {
+    badge: 'Portal Khusus Admin (admin.html)',
+    title: 'Login Admin Ruang Aset',
+    subtitle:
+      'Masuk dengan NIP & Nama Admin yang didaftarkan oleh Owner untuk mengelola User Biasa (rotasi pegawai), Ruang Aset, & Persetujuan Lab.',
+    headerBg: 'bg-slate-900',
+    iconBg: 'bg-teal-400 text-slate-950 shadow-teal-500/25',
+    badgeClass: 'bg-teal-500/20 text-teal-300',
+    buttonClass: 'bg-teal-600 hover:bg-teal-700 text-white',
+    placeholderNip: 'Contoh: 199001012020011001',
+    placeholderName: 'Contoh: Admin Ruang Aset',
+    Icon: ShieldCheck,
+  },
+  user: {
+    badge: 'Portal User Biasa (index.html)',
+    title: 'Verifikasi User / Pegawai Lab',
+    subtitle:
+      'Masukkan NIP & Nama yang telah didaftarkan oleh Admin untuk mengajukan permintaan barang dan melakukan scan Barcode/QR.',
+    headerBg: 'bg-slate-900',
+    iconBg: 'bg-sky-400 text-slate-950 shadow-sky-500/25',
+    badgeClass: 'bg-sky-500/20 text-sky-300',
+    buttonClass: 'bg-sky-600 hover:bg-sky-700 text-white',
+    placeholderNip: 'Contoh: 200101012024011001',
+    placeholderName: 'Contoh: Budi Laboran',
+    Icon: UserCheck,
+  },
+};
+
+export default function PortalLoginCard({ portal = 'user', onSuccess }) {
+  const { login, revokedNotice } = useAuth();
+  const theme = PORTAL_THEMES[portal] || PORTAL_THEMES.user;
+  const Icon = theme.Icon;
+
+  const [nip, setNip] = useState('');
+  const [name, setName] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [lockState, setLockState] = useState({
+    locked: false,
+    failed_attempts: 0,
+    locked_until: 0,
+    remaining_seconds: 0,
+    lock_minutes: 0,
+  });
+
+  const syncLockoutStatus = useCallback(async () => {
+    try {
+      const data = await api.getLockoutStatus();
+      setLockState(data);
+      if (!data.locked && data.remaining_seconds === 0) {
+        setErrorMsg((prev) => (prev.includes('diblokir') ? '' : prev));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    syncLockoutStatus();
+  }, [syncLockoutStatus]);
+
+  useEffect(() => {
+    if (!lockState.locked || !lockState.locked_until) return;
+    const timer = setInterval(() => {
+      const remaining = Math.ceil((lockState.locked_until - Date.now()) / 1000);
+      if (remaining <= 0) {
+        clearInterval(timer);
+        setLockState((prev) => ({
+          ...prev,
+          locked: false,
+          locked_until: 0,
+          remaining_seconds: 0,
+        }));
+        setErrorMsg('');
+        syncLockoutStatus();
+      } else {
+        setLockState((prev) => ({ ...prev, remaining_seconds: remaining }));
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [lockState.locked, lockState.locked_until, syncLockoutStatus]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (lockState.locked) return;
+    setSubmitting(true);
+    setErrorMsg('');
+
+    try {
+      await login({ nip, name });
+      onSuccess?.();
+    } catch (err) {
+      setErrorMsg(err.message);
+      if (err.data) {
+        setLockState({
+          locked: Boolean(err.data.locked),
+          failed_attempts: err.data.failed_attempts ?? lockState.failed_attempts,
+          locked_until: err.data.locked_until ?? 0,
+          remaining_seconds: err.data.remaining_seconds ?? 0,
+          lock_minutes: err.data.lock_minutes ?? 0,
+        });
+      } else {
+        syncLockoutStatus();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="w-full max-w-md mx-auto">
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
+        <div className={`${theme.headerBg} text-white px-6 py-6`}>
+          <div className="flex items-center gap-3">
+            <div className={`h-12 w-12 rounded-2xl flex items-center justify-center shadow-lg ${theme.iconBg}`}>
+              <Icon className="w-7 h-7 stroke-[2.2]" />
+            </div>
+            <div>
+              <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${theme.badgeClass}`}>
+                {theme.badge}
+              </span>
+              <h2 className="text-xl font-extrabold mt-1">{theme.title}</h2>
+            </div>
+          </div>
+          <p className="text-xs text-slate-300 mt-3 leading-relaxed">{theme.subtitle}</p>
+        </div>
+
+        <div className="p-6 space-y-5">
+          {revokedNotice && (
+            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 flex items-start gap-2.5 text-xs text-rose-800">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span className="font-semibold leading-relaxed">{revokedNotice}</span>
+            </div>
+          )}
+
+          {lockState.locked ? (
+            <div className="rounded-2xl bg-rose-50 border-2 border-rose-200 p-5 text-center space-y-3">
+              <div className="h-12 w-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <Lock className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-rose-900 text-base">
+                  Akses Login Diblokir Sementara
+                </h3>
+                <p className="text-xs text-rose-700 mt-1 leading-relaxed">
+                  Terjadi <strong>{lockState.failed_attempts}x kesalahan</strong> NIP/Nama. Sistem mengunci login selama{' '}
+                  <strong>{lockState.lock_minutes} menit</strong>.
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-rose-600 text-white font-mono text-2xl font-extrabold shadow-md">
+                <Clock className="w-6 h-6" />
+                {formatCountdown(lockState.remaining_seconds)}
+              </div>
+              <p className="text-[11px] text-rose-600">
+                Setelah waktu selesai, kolom NIP & Nama akan terbuka otomatis sehingga Anda bisa mencoba kembali.
+              </p>
+            </div>
+          ) : (
+            <>
+              {errorMsg && (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 flex items-start gap-2.5 text-xs text-rose-800">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span className="font-medium leading-relaxed">{errorMsg}</span>
+                </div>
+              )}
+
+              {lockState.failed_attempts > 0 && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 flex items-center justify-between text-xs text-amber-900">
+                  <span className="font-semibold">
+                    Percobaan gagal tercatat: {lockState.failed_attempts}x
+                  </span>
+                  <span className="font-bold text-amber-700">
+                    {lockState.failed_attempts < 3
+                      ? `${3 - lockState.failed_attempts}x lagi → blokir 15 mnt`
+                      : `${6 - lockState.failed_attempts}x lagi → blokir 20 mnt`}
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                NIP (Nomor Induk Pegawai)
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  required
+                  disabled={lockState.locked || submitting}
+                  value={nip}
+                  onChange={(e) => setNip(e.target.value)}
+                  placeholder={theme.placeholderNip}
+                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 font-mono text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/30 disabled:bg-slate-100 disabled:text-slate-400"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Nama Lengkap</label>
+              <div className="relative">
+                <UserCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  required
+                  disabled={lockState.locked || submitting}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={theme.placeholderName}
+                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/30 disabled:bg-slate-100 disabled:text-slate-400"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={lockState.locked || submitting}
+              className={`w-full py-3.5 rounded-xl text-sm font-extrabold disabled:opacity-40 disabled:cursor-not-allowed transition shadow-sm flex items-center justify-center gap-2 ${theme.buttonClass}`}
+            >
+              <Icon className="w-5 h-5" />
+              {lockState.locked
+                ? `Terkunci (${formatCountdown(lockState.remaining_seconds)})`
+                : submitting
+                ? 'Memverifikasi NIP & Nama...'
+                : theme.title}
+            </button>
+          </form>
+
+          <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5 text-[11px] text-slate-600">
+            <p className="font-bold text-slate-800 flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" />
+              Sistem Pengaman Login:
+            </p>
+            <ul className="space-y-1 list-disc list-inside">
+              <li>
+                Salah NIP/Nama <strong>3 kali</strong> → blokir otomatis <strong>15 menit</strong>.
+              </li>
+              <li>
+                Salah NIP/Nama <strong>6 kali</strong> → blokir otomatis <strong>20 menit</strong>.
+              </li>
+              <li>Setelah waktu habis, input NIP & Nama terbuka kembali otomatis.</li>
+            </ul>
+          </div>
+
+          {/* Portal Switcher Links */}
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-center gap-4 text-xs font-semibold text-slate-500">
+            {portal !== 'user' && (
+              <a href="/index.html" className="hover:text-sky-600 transition">
+                Portal User Biasa
+              </a>
+            )}
+            {portal !== 'admin' && (
+              <a href="/admin.html" className="hover:text-teal-600 transition">
+                Portal Admin
+              </a>
+            )}
+            {portal !== 'owner' && (
+              <a href="/owner.html" className="hover:text-amber-600 transition">
+                Portal Owner
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

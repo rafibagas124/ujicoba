@@ -128,6 +128,15 @@ export function SyncProvider({ children }) {
         }
       });
 
+      es.addEventListener('account_revoked', (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          window.dispatchEvent(new CustomEvent('ruangaset:account_revoked', { detail: payload }));
+        } catch {
+          // ignore
+        }
+      });
+
       es.onerror = () => {
         wasOfflineOrMaintRef.current = true;
         setConnectionState('reconnecting');

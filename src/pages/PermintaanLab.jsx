@@ -26,7 +26,7 @@ const STATUS_STYLES = {
 export default function PermintaanLab() {
   const navigate = useNavigate();
   const { dataVersion } = useSync();
-  const { isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [searchParams] = useSearchParams();
   const preselectedAssetId = searchParams.get('asset_id') || '';
 
@@ -43,10 +43,19 @@ export default function PermintaanLab() {
     lab_id: '',
     asset_id: preselectedAssetId,
     quantity: 1,
-    requester_name: '',
+    requester_name: user?.name || '',
     priority: 'Normal',
     purpose: '',
   });
+
+  useEffect(() => {
+    if (user?.name) {
+      setForm((prev) => ({
+        ...prev,
+        requester_name: prev.requester_name || `${user.name} (${user.nip})`,
+      }));
+    }
+  }, [user]);
   const [submitting, setSubmitting] = useState(false);
 
   // New Lab Modal

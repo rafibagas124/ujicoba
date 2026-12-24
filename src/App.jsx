@@ -1,58 +1,70 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { SyncProvider } from './context/SyncContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
+import PortalLoginCard from './components/PortalLoginCard';
 import KatalogPublik from './pages/KatalogPublik';
-import RuangAset from './pages/RuangAset';
 import PermintaanLab from './pages/PermintaanLab';
 import ScanBarang from './pages/ScanBarang';
-import RiwayatTransaksi from './pages/RiwayatTransaksi';
-import LoginAdmin from './pages/LoginAdmin';
 
-function AdminRoute({ children }) {
-  const { isAdmin, loading } = useAuth();
-  const location = useLocation();
+function UserProtectedRoute({ children }) {
+  const { isAuthenticated, loading } = useAuth();
 
   if (loading) {
     return (
       <div className="min-h-[50vh] flex items-center justify-center text-sm text-slate-400">
-        Memeriksa sesi Admin / Host...
+        Memeriksa sesi User...
       </div>
     );
   }
 
-  if (!isAdmin) {
-    return <Navigate to="/login-admin" state={{ from: location.pathname }} replace />;
+  if (!isAuthenticated) {
+    return (
+      <div className="py-6">
+        <PortalLoginCard portal="user" />
+      </div>
+    );
   }
 
   return children;
 }
 
+function UserLoginPage() {
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  if (isAuthenticated) {
+    return <Navigate to="/scan" replace />;
+  }
+  return (
+    <div className="py-6">
+      <PortalLoginCard portal="user" onSuccess={() => navigate('/scan')} />
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <SyncProvider>
-      <AuthProvider>
+      <AuthProvider portal="user">
         <BrowserRouter>
           <Layout>
             <Routes>
               <Route path="/" element={<KatalogPublik />} />
-              <Route path="/permintaan-lab" element={<PermintaanLab />} />
-              <Route path="/scan" element={<ScanBarang />} />
-              <Route path="/login-admin" element={<LoginAdmin />} />
+              <Route path="/login" element={<UserLoginPage />} />
               <Route
-                path="/ruang-aset"
+                path="/permintaan-lab"
                 element={
-                  <AdminRoute>
-                    <RuangAset />
-                  </AdminRoute>
+                  <UserProtectedRoute>
+                    <PermintaanLab />
+                  </UserProtectedRoute>
                 }
               />
               <Route
-                path="/riwayat"
+                path="/scan"
                 element={
-                  <AdminRoute>
-                    <RiwayatTransaksi />
-                  </AdminRoute>
+                  <UserProtectedRoute>
+                    <ScanBarang />
+                  </UserProtectedRoute>
                 }
               />
               <Route path="*" element={<Navigate to="/" replace />} />

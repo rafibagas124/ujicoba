@@ -1,6 +1,9 @@
-const CACHE_NAME = 'ruangaset-pwa-v2';
+const CACHE_NAME = 'ruangaset-pwa-v3';
 const APP_SHELL = [
   '/',
+  '/index.html',
+  '/admin.html',
+  '/owner.html',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
