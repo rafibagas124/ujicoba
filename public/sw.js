@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ruangaset-pwa-v5';
+const CACHE_NAME = 'ruangaset-pwa-v6';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -31,15 +31,20 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-      )
-      .then(() => self.clients.claim())
-      .then(async () => {
-        // Beri tahu seluruh jendela aplikasi terinstall (Mobile & Laptop) bahwa versi baru aktif
+      .then((keys) => {
+        const oldKeys = keys.filter((k) => k !== CACHE_NAME);
+        return Promise.all(oldKeys.map((k) => caches.delete(k))).then(() => oldKeys.length > 0);
+      })
+      .then(async (upgradedFromOldVersion) => {
+        await self.clients.claim();
         const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
         for (const client of clients) {
           client.postMessage({ type: 'SW_UPDATED', cache: CACHE_NAME });
+          // Jika aplikasi terinstall sedang memakai versi lama (termasuk v1),
+          // otomatis muat ulang ke versi terbaru TANPA perlu uninstall/install ulang!
+          if (upgradedFromOldVersion && typeof client.navigate === 'function') {
+            client.navigate(client.url).catch(() => {});
+          }
         }
       })
   );
@@ -62,8 +67,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Untuk halaman HTML (index, admin, owner) & manifest: selalu bypass HTTP cache (network-first no-store)
-  // agar aplikasi terinstall (PWA) langsung mendapat update terbaru saat ada deploy!
+  // Untuk halaman HTML (index, admin, owner) & manifest: selalu bypass HTTP cache
   if (
     request.mode === 'navigate' ||
     url.pathname.endsWith('.html') ||
